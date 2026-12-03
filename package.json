@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck:collection": "tsc -p tsconfig.collection.json",
     "test:collection": "tsx --test --test-concurrency=1 tests/collection-validation.test.ts tests/collection-backend.test.ts tests/collection-backup.test.ts tests/collection-startup.test.ts tests/collection-isolation.test.ts tests/collection-trial.test.ts tests/collection-previous-pilot.test.ts tests/collection-https-helper.test.ts tests/collection-invitations.test.ts tests/collection-processing.test.ts tests/collection-invitation-design.test.ts tests/collection-invitation-assets.test.ts tests/collection-owner-backup.test.ts tests/collection-invitation-fonts.test.ts",
-    "test:collection:browser": "tsx --test tests/collection-owner-browser.test.ts tests/collection-guest-browser.test.ts tests/collection-flow-browser.test.ts tests/collection-invitation-browser.test.ts tests/collection-visual-invitation-browser.test.ts tests/collection-invitation-editor-races.test.ts"
+    "test:collection:browser": "tsx --test tests/collection-owner-browser.test.ts tests/collection-guest-browser.test.ts tests/collection-flow-browser.test.ts tests/collection-invitation-browser.test.ts tests/collection-visual-invitation-browser.test.ts tests/collection-invitation-editor-races.test.ts tests/collection-invitation-default-layout.test.ts"
   },
   "dependencies": {
     "@derhuerst/ffprobe-static": "5.3.0",
