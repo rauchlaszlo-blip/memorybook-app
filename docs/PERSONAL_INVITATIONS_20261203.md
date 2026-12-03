@@ -95,7 +95,7 @@ nem játszunk vissza; szükség esetén új, üres, elkülönített célon kell 
 
 ## Ellenőrzés és kiadás
 
-Helyi teljes ellenőrzés: **41/41 backend/média/adatbázis/indulás teszt PASS**,
+Helyi végleges ellenőrzés: **42/42 backend/média/adatbázis/indulás teszt PASS**,
 **8/8 böngészős teszt PASS**, nincs kihagyott teszt. A produkciós TypeScript,
 Vite build, gyűjtési TypeScript és az érintett gyűjtési fájlok ESLintje PASS.
 A build a meglévő közös JavaScript-csomag méretére figyelmeztet (270 kB gzip).
@@ -110,11 +110,69 @@ eredetivédelmet és keresztkönyves tiltást is ellenőriztünk.
 
 Az első internetes próba feltárta, hogy az elkülönített pilot szándékosan nem
 használ Better Auth titkot. A könyvre korlátozott aláírókulcs-kezelés javítása után
-**12/12 célzott meghívó- és próbahozzáférési teszt PASS**, köztük a tényleges
+**13/13 célzott meghívó-, próbahozzáférési és szerverindítási teszt PASS**, köztük a tényleges
 pilothoz hasonló, Better Auth nélküli konfigurációval. Nincs új titok, általános
 bejelentkezés-aktiválás vagy adatbázismódosítás ebben a javításban.
 
-A telepítési és HTTPS-bizonyítékot a kiadás után rögzítjük.
+A korábbi tulajdonosi vészmentő/export ellenőrző tesztje külön **1/1 PASS**.
+
+## Frissített internetes pilot
+
+Elérhetőség: <https://memorybook-collection-pilot-20261127.onrender.com>.
+Tulajdonosi emléktár (a meglévő próbabelépéssel):
+<https://memorybook-collection-pilot-20261127.onrender.com/my-books/collection-wedding-pilot-20261127/materials>.
+
+- Futó kód: `c63092eec9b788946e1775fd7ddfb1ec3b435e70`; alapmegvalósítás:
+  `e2a43af03cbc64591393872117b3004494d9a202`.
+- Render: `srv-dc4qhtrl550s73abg4v0`, sikeres kiadás:
+  `dep-dc8smurrjlhs73drgeq0`, LIVE 2026-12-03 21:06:38 magyar idő.
+- A szolgáltatás forrásága az új fejlesztési ág. Automatikus telepítés OFF,
+  csomag változatlanul free, egy példány; új fizetős erőforrás nincs.
+- Tényleges újraindítás: `server_restarted` esemény 21:09:58 magyar idő,
+  az új szerverfolyamat indulása 21:10:21-kor naplózott. Ugyanazon mentett
+  próbaazonosítókkal az ismételt teljes HTTPS-próba is **PASS**.
+- A távoli `main` változatlan: `5d2d4f5338a5ed891dd3b231cf131bed5b36a9ff`.
+  A hagyományos és a régi esküvői adatbázis előtte/utána adat-, szerkezet-,
+  szekvencia-, bináris- és beállításegyezése PASS.
+
+A két aktív fiktív meghívott: **Fiktív Anna** és **Fiktív Bálint családja**.
+Mindkét beküldés tartalmaz fotót, gépelt emléket, kézírást, hangot és videót.
+Anna beküldőneve külön „Fiktív Anna és családja”; a vendéglista eredeti neve
+megmaradt. Egy harmadik, külön tesztlink visszavonva marad.
+A másolható próbalinkek az átadásban és a helyi, figyelmen kívül hagyott
+`test-results/personal-invites-live/active-invitation-links.local.json` fájlban
+vannak; hozzáférési tokeneket nem teszünk a repositoryba.
+
+HTTPS-ellenőrzés: két egyedi link; névjavítás; öt részből álló vegyes beküldések;
+háttérben készülő AV; ismételhető indítás/feltöltés/véglegesítés; külön fotó- és
+írottemlék-jelölés és visszavonás; újranyitás utáni állapot; visszavont és cserélt
+link tiltása; más vendég/könyv és anonim tulajdonosi elérés tiltása; régi linkek;
+kombinált típus/beküldőszűrés; tényleges hang- és videólejátszás mind PASS.
+
+Az egyedi letöltések és a ZIP mind a **12 eredetit** tartalmazzák, a fájlméretek
+és SHA-256 lenyomatok egyeznek. A ZIP 18 bejegyzése és CRC-ellenőrzése PASS.
+A korábbi **2 beküldés és 6 eredeti** változatlan; az ismételt próba nem hozott
+létre új beküldést vagy új fájlt. Az export időbélyege miatt két ZIP teljes
+lenyomata eltérhet, miközben az eredeti fájlok bájtjai változatlanok.
+
+Bizonyíték: `test-results/personal-invites-live/verification.json` és az időbélyeges
+jelentések; `owner-mobile-mixed.png`, `owner-mobile-media.png`,
+`invitation-mobile-1.png`, `invitation-mobile-2.png`. A 390×844 px nézetet
+ellenőriztük, vízszintes túllógás nincs. Fizikai készülékpróbának nem minősül.
+
+Záró teljes mentés: `after-personal-invites.dump`, 3 466 112 bájt, 19 tábla;
+SHA-256: `22ed41ae6753695447c2833bccf64a5b15283324bdde7234e3f3680d1a9ae35d`.
+Új, üres helyi adatbázisba visszaállítva: teljes adat-, szerkezet-, szekvencia-
+és bináris egyezés PASS. A mentés a fent megadott december 3-i könyvtárban van.
+
+## Nyitott átvétel és korlátok
+
+A próbált folyamatban nincs ismert blokkoló hiba. A korábbi fájlformátum- és
+méretkorlátok érvényesek; HEIC/HEIF és MP3 támogatást ez a munkacsomag nem ad.
+Hosszú nevek a mobilválasztó összecsukott mezőjében rövidülhetnek, azonosítójuk
+és külön választásuk ettől megmarad. A felhasználói teljes ZIP-kibontás és a
+fizikai telefonok átvétele nyitott.
+
 A helyi automatizált Chromium és a mobilméret nem fizikai Samsung/iPhone próba.
 Fizikai Samsung/Chrome: NYITOTT. Fizikai iPhone/Safari: NYITOTT.
 
