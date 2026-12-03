@@ -1,6 +1,6 @@
 import {after,before,test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash,randomUUID} from 'node:crypto';
+import {createHash,createHmac,randomBytes,randomUUID} from 'node:crypto';
 import {Pool} from 'pg';
 import express from 'express';
 import type {Server} from 'node:http';
@@ -61,6 +61,17 @@ test('legacy submissions remain searchable/selectable without rewritten source d
 
 test('personal links require the configured signing secret and do not invent missing date/location',async()=>{
  const b=await seedCollectionPage(pool);await assert.rejects(createCollectionInvitations(pool,{}).create(own(b.bookId),{displayName:'Fiktív',key:key()}),{code:'PERSONAL_INVITATIONS_UNAVAILABLE'});const p=await person(b.bookId),data=await invitations.publicInvite(p.token);assert.equal(data.invitation.eventDate,'');assert.equal(data.invitation.eventLocation,'');assert.equal((await pool.query('SELECT count(*)::int n FROM collection_guests WHERE book_id=$1',[b.bookId])).rows[0].n,1);
+});
+
+test('isolated trial derives a private book-scoped signing key without enabling general authentication',async()=>{
+ const b=await seedCollectionPage(pool),other=await seedCollectionPage(pool),grant={bookId:b.bookId,ownerId:b.ownerId,title:'Fiktív izolált személyes próba',expiresAt:new Date(Date.now()+86400000).toISOString(),tokenHash:createHash('sha256').update(randomBytes(32)).digest('hex')};
+ const pilotEnv={COLLECTION_PILOT_ENABLED:'yes',COLLECTION_PILOT_TRIAL:JSON.stringify(grant)},pilot=createCollectionInvitations(pool,pilotEnv),input={displayName:'Fiktív személyes próba',key:key()},created=await pilot.create(own(b.bookId),input),token=created.invitationPath!.split('/').at(-1)!;assert.equal((await pilot.create(own(b.bookId),input)).replayed,true);assert.equal((await createCollectionInvitations(pool,pilotEnv).list(own(b.bookId))).guests[0].invitationPath,created.invitationPath);
+ const row=(await pool.query('SELECT * FROM collection_guests WHERE id=$1',[created.guest.id])).rows[0],derived=createHmac('sha256',Buffer.from(grant.tokenHash,'hex')).update('memorybook-personal-signing-key-v1\0'+b.bookId).digest(),expected=createHmac('sha256',derived).update('memorybook-personal-invite-v1\0'+row.id+'\0'+row.token_nonce).digest('base64url');assert.equal(token,expected);assert.notEqual(token,grant.tokenHash);assert.equal((await pilot.publicInvite(token)).guest.id,created.guest.id);const started=await pilot.start(token,{key:key(),deviceId:key(),name:'Fiktív javítás'});assert.equal((await pilot.sender(started.inviteToken)).guestId,created.guest.id);
+ await pilot.change(own(b.bookId),created.guest.id,false);await assert.rejects(pilot.publicInvite(token),{code:'INVITE_REVOKED'});const regenerated=await pilot.change(own(b.bookId),created.guest.id,true);assert.notEqual(regenerated.invitationPath,created.invitationPath);assert.equal((await createCollectionInvitations(pool,pilotEnv).list(own(b.bookId))).guests[0].invitationPath,regenerated.invitationPath);await assert.rejects(pilot.publicInvite(token),{code:'INVITE_NOT_FOUND'});
+ await assert.rejects(pilot.create(own(other.bookId),{displayName:'Fiktív másik könyv',key:key()}),{code:'PERSONAL_INVITATIONS_UNAVAILABLE'});for(const invalid of [{...pilotEnv,COLLECTION_PILOT_ENABLED:'no'},{...pilotEnv,COLLECTION_PILOT_TRIAL:'{'},{...pilotEnv,COLLECTION_PILOT_TRIAL:JSON.stringify({...grant,tokenHash:'not-a-secret'})},{BETTER_AUTH_SECRET:'too-short'}])await assert.rejects(createCollectionInvitations(pool,invalid).create(own(b.bookId),{displayName:'Fiktív hibás konfiguráció',key:key()}),{code:'PERSONAL_INVITATIONS_UNAVAILABLE'});
+ assert.equal((await pool.query('SELECT count(*)::int n FROM collection_guests WHERE book_id=$1',[other.bookId])).rows[0].n,0);assert.equal((await pool.query('SELECT count(*)::int n FROM collection_guests WHERE book_id=$1',[b.bookId])).rows[0].n,1);
+ // A valid normal auth secret keeps priority even with an unrelated trial grant.
+ const normal=createCollectionInvitations(pool,{...pilotEnv,...env}),regular=await normal.create(own(other.bookId),{displayName:'Fiktív normál tulajdonos',key:key()}),normalRow=(await pool.query('SELECT * FROM collection_guests WHERE id=$1',[regular.guest.id])).rows[0];assert.equal(regular.invitationPath,'/invitation/'+createHmac('sha256',env.BETTER_AUTH_SECRET).update('memorybook-personal-invite-v1\0'+normalRow.id+'\0'+normalRow.token_nonce).digest('base64url'));
 });
 
 test('legacy contribution photo and text are selected independently without creating pages or altering originals',async()=>{

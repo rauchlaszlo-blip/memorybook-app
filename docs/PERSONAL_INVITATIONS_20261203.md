@@ -45,8 +45,12 @@ A repositoryban és a szülőkönyvtárakban nem volt `AGENTS.md`.
 
 A migráció új `collection_*` táblákat hoz létre egy tranzakcióban; a korábbi
 tartalmakat nem írja át. Az eredetik és a végleges beküldések meglévő védelme
-megmarad. A személyes token a meglévő `BETTER_AUTH_SECRET` titokkal képzett HMAC,
-a vendégtáblában hash és véletlen nonce tárolódik. A nyers token nem kerül
+megmarad. A személyes token a meglévő `BETTER_AUTH_SECRET` titokkal képzett HMAC.
+Az elkülönített, általános bejelentkezést nem használó pilotban kizárólag az
+érvényes tulajdonosi próbakonfiguráció saját könyvéhez használható a meglévő,
+nagy entrópiájú privát tokenhashből, külön kontextussal képzett aláírókulcs.
+Ez nem kapcsolja be az általános hitelesítést, és más könyvhöz nem használható.
+A vendégtáblában hash és véletlen nonce tárolódik. A nyers token nem kerül
 az exportjegyzékbe. A titok cseréjét ennél a funkciónál külön linkmegújítással
 kell megtervezni; a mostani kiadás nem cserél titkot.
 
@@ -91,7 +95,7 @@ nem játszunk vissza; szükség esetén új, üres, elkülönített célon kell 
 
 ## Ellenőrzés és kiadás
 
-Helyi végleges ellenőrzés: **41/41 backend/média/adatbázis/indulás teszt PASS**,
+Helyi teljes ellenőrzés: **41/41 backend/média/adatbázis/indulás teszt PASS**,
 **8/8 böngészős teszt PASS**, nincs kihagyott teszt. A produkciós TypeScript,
 Vite build, gyűjtési TypeScript és az érintett gyűjtési fájlok ESLintje PASS.
 A build a meglévő közös JavaScript-csomag méretére figyelmeztet (270 kB gzip).
@@ -103,6 +107,12 @@ felületi szerződésteszteket tartalmazza. A tényleges fő szerver és a Bette
 süti külön indulási tesztben ellenőrzött. Feldolgozási hibát, újrapróbálást,
 lejárt foglalást, két feldolgozó versenyét, ismétlést, valódi dump/restore-t,
 eredetivédelmet és keresztkönyves tiltást is ellenőriztünk.
+
+Az első internetes próba feltárta, hogy az elkülönített pilot szándékosan nem
+használ Better Auth titkot. A könyvre korlátozott aláírókulcs-kezelés javítása után
+**12/12 célzott meghívó- és próbahozzáférési teszt PASS**, köztük a tényleges
+pilothoz hasonló, Better Auth nélküli konfigurációval. Nincs új titok, általános
+bejelentkezés-aktiválás vagy adatbázismódosítás ebben a javításban.
 
 A telepítési és HTTPS-bizonyítékot a kiadás után rögzítjük.
 A helyi automatizált Chromium és a mobilméret nem fizikai Samsung/iPhone próba.
