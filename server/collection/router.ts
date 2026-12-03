@@ -63,13 +63,14 @@ export function createCollectionRouter({pool,getSession,env=process.env,limits=c
   router.get(base+'/files/:id/:variant',wrap(async(req,res)=>{const v=variant(req.params.variant),result=await service.bytes(guest(req),String(req.params.id),v);sendBytes(req,res,result.bytes,result.mimeType,v==='original'?`${result.file.id}.${extensions[result.mimeType]||'bin'}`:undefined);}));
   router.get('/api/my/books/:bookId/collection-settings',wrap(async(req,res)=>{res.json(await service.getSettings(await owner(req)));}));
   router.put('/api/my/books/:bookId/collection-settings',wrap(async(req,res)=>{res.json(await service.saveSettings(await owner(req),req.body));}));
-  router.get(owned,wrap(async(req,res)=>{res.json(await library.list(await owner(req)));}));
+  async function ownerListing(actor:CollectionActor){return{...await library.list(actor),invitation:await invitations.getSettings(actor)};}
+  router.get(owned,wrap(async(req,res)=>{res.json(await ownerListing(await owner(req)));}));
   router.put(owned+'/groups/:pageId/elements/:elementId',wrap(async(req,res)=>{res.json(await library.select(await owner(req),String(req.params.pageId),String(req.params.elementId),req.body));}));
   router.put(owned+'/contributions/:contributionId/elements/:elementId',wrap(async(req,res)=>{res.json(await library.selectContribution(await owner(req),String(req.params.contributionId),String(req.params.elementId),req.body));}));
   router.post(owned+'/files/:id/retry',wrap(async(req,res)=>{empty(req.body);res.json(await process(await owner(req),String(req.params.id)));}));
   router.get(owned+'/files/:id/:variant',wrap(async(req,res)=>{const v=variant(req.params.variant),result=await service.bytes(await owner(req),String(req.params.id),v);sendBytes(req,res,result.bytes,result.mimeType,v==='original'?`${result.file.id}.${extensions[result.mimeType]||'bin'}`:undefined);}));
   router.get(owned+'/groups/:pageId/preview',wrap(async(req,res)=>{sendBytes(req,res,await service.groupPreview(await owner(req),String(req.params.pageId)),'image/jpeg');}));
-  async function manifest(actor:CollectionActor){const data=await library.list(actor);return{format:'memorybook-collection',version:2,exportedAt:new Date().toISOString(),...data};}
+  async function manifest(actor:CollectionActor){const data=await ownerListing(actor);return{format:'memorybook-collection',version:2,exportedAt:new Date().toISOString(),...data};}
   router.get(owned+'/manifest.json',wrap(async(req,res)=>{res.setHeader('Content-Disposition','attachment; filename="manifest.json"');res.json(await manifest(await owner(req)));}));
   router.get(owned+'/archive.zip',wrap(async(req,res)=>{
     const actor=await owner(req),data=await manifest(actor);

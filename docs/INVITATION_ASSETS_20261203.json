@@ -1,0 +1,164 @@
+{
+  "source": "https://memorybook-meghivo-proba-laci.rauchlaszlo.chatgpt.site/?edit=1&v=10",
+  "sourceProjectId": "appgprj_6b11c74c356c819180c121f960a921cb",
+  "sourceCommit": "127347ed3ae1723115fc801e721402bf7e91e970",
+  "sourceEditorSha256": "bdb69cefa5be9506bcded687264d0ab1153617ffd244a53de7bee9ad233449fe",
+  "catalogVersion": 1,
+  "groups": {
+    "patterns": 20,
+    "flowers": 10,
+    "arches": 10,
+    "original": 5,
+    "watercolor": 10
+  },
+  "catalogIds": [
+    "pattern-1",
+    "pattern-2",
+    "pattern-3",
+    "pattern-4",
+    "pattern-5",
+    "pattern-6",
+    "pattern-7",
+    "pattern-8",
+    "pattern-9",
+    "pattern-10",
+    "pattern-11",
+    "pattern-12",
+    "pattern-13",
+    "pattern-14",
+    "pattern-15",
+    "pattern-16",
+    "pattern-17",
+    "pattern-18",
+    "pattern-19",
+    "pattern-20",
+    "flower-1",
+    "flower-2",
+    "flower-3",
+    "flower-4",
+    "flower-5",
+    "flower-6",
+    "flower-7",
+    "flower-8",
+    "flower-9",
+    "flower-10",
+    "arch-1",
+    "arch-2",
+    "arch-3",
+    "arch-4",
+    "arch-5",
+    "arch-6",
+    "arch-7",
+    "arch-8",
+    "arch-9",
+    "arch-10",
+    "original-tropical-light",
+    "original-tropical-night",
+    "original-romantic-hearts",
+    "original-botanical-sage",
+    "original-celebration",
+    "watercolor-1",
+    "watercolor-2",
+    "watercolor-3",
+    "watercolor-4",
+    "watercolor-5",
+    "watercolor-6",
+    "watercolor-7",
+    "watercolor-8",
+    "watercolor-9",
+    "watercolor-10"
+  ],
+  "notes": "Original raster bytes copied unchanged. Original CSS gradients and SVG drawings retained; only raster URL prefix changed to the pilot asset directory.",
+  "assets": [
+    {
+      "id": "original-tropical-light",
+      "file": "invitation-backgrounds/tropical-light.webp",
+      "bytes": 101108,
+      "sha256": "c13fa0abb8d806c6463c6c3fe7f25bb423ad0e0257a29ca3b23159260e8ca318"
+    },
+    {
+      "id": "original-tropical-night",
+      "file": "invitation-backgrounds/tropical-night.webp",
+      "bytes": 124058,
+      "sha256": "3a96efea4a52369181ec2a962b2b61804d62f68e4f15fe8d20cc7536606281e8"
+    },
+    {
+      "id": "original-romantic-hearts",
+      "file": "invitation-backgrounds/romantic-hearts.webp",
+      "bytes": 76534,
+      "sha256": "67f942d04ddd261789a7892e084fbb38bc219a841b575a3d5d81aa502c6c6aab"
+    },
+    {
+      "id": "original-botanical-sage",
+      "file": "invitation-backgrounds/botanical-sage.webp",
+      "bytes": 128450,
+      "sha256": "439cee8d2b2f20386a7a86ae6f9a69e7f9b228fbeade62bbca34824d7c66ef0d"
+    },
+    {
+      "id": "original-celebration",
+      "file": "invitation-backgrounds/celebration.webp",
+      "bytes": 103722,
+      "sha256": "be774f48bf9f686c9cbc3b26038d2239b8a4d28df9bfa05d4b1384acdb0c3ccd"
+    },
+    {
+      "id": "watercolor-1",
+      "file": "invitation-backgrounds/watercolor-1.png",
+      "bytes": 2741643,
+      "sha256": "85b089c219e0ee08420a9414e978cbd65a16831e85a02be740322d60b4b8e07f"
+    },
+    {
+      "id": "watercolor-2",
+      "file": "invitation-backgrounds/watercolor-2.png",
+      "bytes": 2843191,
+      "sha256": "aec51e190999e8e908ca6cf2d101bcad71bc5097a5cbcfc819d3907c71953aee"
+    },
+    {
+      "id": "watercolor-3",
+      "file": "invitation-backgrounds/watercolor-3.png",
+      "bytes": 2653327,
+      "sha256": "afed8ae7fe5fad92e31dc8db4e5babdac6da85bb02d8272c82aa37db9097df6b"
+    },
+    {
+      "id": "watercolor-4",
+      "file": "invitation-backgrounds/watercolor-4.png",
+      "bytes": 2755827,
+      "sha256": "fb74f0dbe2630abc81e78d1020bc67f3bb8b3d3f56273dd9741fd07baed86bca"
+    },
+    {
+      "id": "watercolor-5",
+      "file": "invitation-backgrounds/watercolor-5.png",
+      "bytes": 2553894,
+      "sha256": "baf7bd1849e6baa502d3a452b691b4066b9953d4dff5704a3e187bba62b4b3fc"
+    },
+    {
+      "id": "watercolor-6",
+      "file": "invitation-backgrounds/watercolor-6.png",
+      "bytes": 2772887,
+      "sha256": "d689b09bdc9eb766ea0ac3489b02e3e3d90e116473ac07251e411b0ef320a8b7"
+    },
+    {
+      "id": "watercolor-7",
+      "file": "invitation-backgrounds/watercolor-7.png",
+      "bytes": 2863785,
+      "sha256": "0adc060c61376d25c3bfde15ef37f9a9d0012ae4b39eb5c2ab8cf4b1f04e828e"
+    },
+    {
+      "id": "watercolor-8",
+      "file": "invitation-backgrounds/watercolor-8.png",
+      "bytes": 3026430,
+      "sha256": "cd0d686dbf4925bd45dd42c7fa3ddc75407537c1a6e668a1678ac709f5c88de6"
+    },
+    {
+      "id": "watercolor-9",
+      "file": "invitation-backgrounds/watercolor-9.png",
+      "bytes": 2570421,
+      "sha256": "0514291d64eef46c2671486e7d39161501ea1e00923198f495861d3fa9c6eec5"
+    },
+    {
+      "id": "watercolor-10",
+      "file": "invitation-backgrounds/watercolor-10.png",
+      "bytes": 3068402,
+      "sha256": "d947610f73367dcba08453fbed4147769469c30d298b97574f2bc1efb9455619"
+    }
+  ]
+}

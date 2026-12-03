@@ -1,0 +1,5 @@
+import type {InvitationFieldId,InvitationTextObject} from '../../shared/invitation-design';
+export type InvitationValues=Record<InvitationFieldId,string>;
+export const INVITATION_FONTS={georgia:'"MemoryBook Lora", serif',arial:'"MemoryBook Noto Sans", sans-serif',cursive:'"MemoryBook Caveat", cursive'};
+export function invitationObjectText(object:InvitationTextObject,values:InvitationValues){const content=object.content;return content.kind==='literal'?content.text:`${content.prefix||''}${values[content.field]||''}${content.suffix||''}`;}
+export function invitationValues(settings:Partial<Omit<InvitationValues,'guestName'>>,guestName='Vendég neve'):InvitationValues{return{coupleNames:settings.coupleNames?.trim()||'A pár neve',invitationText:settings.invitationText?.trim()||'Szeretettel várunk a közös ünnepen!',eventDate:settings.eventDate?.trim().replace('T',' · ')||'Az időpont még nincs megadva.',eventLocation:settings.eventLocation?.trim()||'A helyszín még nincs megadva.',guestName:guestName.trim()||'Vendég neve'};}

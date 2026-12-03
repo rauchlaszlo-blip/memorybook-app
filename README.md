@@ -1,5 +1,13 @@
 # MemoryBook
 
+## Visual personal invitations — collection pilot
+
+The existing personal invitations now have an owner-only, two-page visual editor
+with central versioned storage, the prototype's 55 original backgrounds, bundled
+fonts, matching mobile preview and guest rendering, and personal-link sharing.
+Guest tokens, submission, memory selection and media/export workflows are reused.
+See [source provenance, preservation and verification](docs/VISUAL_INVITATIONS_20261203.md).
+
 ## Personal invitations and memory library — collection pilot
 
 The isolated collection pilot now extends the existing upload/editor with personal

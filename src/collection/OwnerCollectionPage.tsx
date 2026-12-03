@@ -162,7 +162,7 @@ export function OwnerCollectionPage({bookId}:{bookId:string}){
     {error&&!trialAccess.denied&&<div className="collection-error" role="alert">{t(error)}{error==='login'&&!trialAccess.trial&&<> <a href="/login">{t('signIn')}</a></>}</div>}{notice&&<div className="collection-success" role="status">{t(notice)}</div>}
     <div className="collection-actions"><button onClick={()=>{setLoading(true);setError(null);void load();}} disabled={loading}>{t(loading?'loading':'refresh')}</button>{data&&!trialAccess.denied&&<><a className="collection-button collection-primary" href={`${api}/collection/archive.zip`} download>{t('archive')}</a><a className="collection-button" href={`${api}/collection/manifest.json`} download>{t('manifest')}</a></>}</div>
     {data&&!trialAccess.denied&&<><p className="collection-muted">{t('archiveHint')}</p>
-      <InvitationManager api={api} language={language}/>
+      <InvitationManager api={api} language={language} bookId={bookId}/>
       <div className="collection-kind-tabs" role="group" aria-label={t('materials')}>{(['all','book','media'] as const).map(view=><button key={view} aria-pressed={filters.view===view} onClick={()=>setFilters(current=>({...current,view,type:'',selected:view==='media'?'':current.selected}))}>{t(view==='all'?'allMaterials':view==='book'?'photoWritten':'audioVideo')}</button>)}</div>
       <p className="collection-muted">{t(filters.view==='media'?'mediaHint':'selectionHint')}</p><p className="collection-muted">{t('receivedOrder')}</p>
       <section className="collection-panel" aria-label={t('materials')}><div className="collection-filters">

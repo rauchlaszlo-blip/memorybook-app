@@ -1,0 +1,27 @@
+import {useEffect,useRef,useState} from 'react';
+import type {CSSProperties,KeyboardEvent,PointerEvent} from 'react';
+import {INVITATION_HEIGHT,INVITATION_WIDTH} from '../../shared/invitation-design';
+import type {InvitationDesign,InvitationPageId,InvitationTextObject} from '../../shared/invitation-design';
+import {getInvitationBackgroundStyle} from './invitation-backgrounds';
+import {INVITATION_FONTS,invitationObjectText} from './invitation-rendering';
+import type {InvitationValues} from './invitation-rendering';
+import './invitation-designer.css';
+import './invitation-fonts.css';
+
+type Props={design:InvitationDesign;page:InvitationPageId;values:InvitationValues;editable?:boolean;selectedId?:string|null;zoom?:number;onSelect?:(id:string)=>void;onMove?:(id:string,x:number,y:number)=>void;onGestureStart?:()=>void;onLayoutWarning?:(warning:boolean)=>void};
+
+/** Editor, draft preview and public invitation use this same fixed-coordinate canvas. */
+export function InvitationCanvas({design,page,values,editable=false,selectedId,zoom=1,onSelect,onMove,onGestureStart,onLayoutWarning}:Props){
+  const viewport=useRef<HTMLDivElement|null>(null),canvas=useRef<HTMLDivElement|null>(null),drag=useRef<{id:string;pointer:number;sx:number;sy:number;x:number;y:number;width:number}|null>(null);
+  const [scale,setScale]=useState(1),[fontEpoch,setFontEpoch]=useState(0);
+  useEffect(()=>{let active=true;const ready=()=>{if(active)setFontEpoch(value=>value+1);};void document.fonts.ready.then(ready);document.fonts.addEventListener('loadingdone',ready);return()=>{active=false;document.fonts.removeEventListener('loadingdone',ready);};},[]);
+  useEffect(()=>{const element=viewport.current;if(!element)return;const observer=new ResizeObserver(()=>setScale(element.clientWidth/INVITATION_WIDTH));observer.observe(element);setScale(element.clientWidth/INVITATION_WIDTH);return()=>observer.disconnect();},[]);
+  useEffect(()=>{if(!fontEpoch||!onLayoutWarning||!canvas.current)return;const elements=[...canvas.current.querySelectorAll<HTMLElement>('[data-invitation-item]')],bounds=canvas.current.getBoundingClientRect();const rects=elements.map(element=>element.getBoundingClientRect());const outside=rects.some(rect=>rect.left<bounds.left-1||rect.top<bounds.top-1||rect.right>bounds.right+1||rect.bottom>bounds.bottom+1);const overlapping=rects.some((a,i)=>rects.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>8&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>8));onLayoutWarning(outside||overlapping);},[design,page,values,scale,fontEpoch,onLayoutWarning]);
+  function pointerDown(event:PointerEvent<HTMLDivElement>,object:InvitationTextObject){if(!editable||event.button!==0)return;event.preventDefault();onSelect?.(object.id);onGestureStart?.();drag.current={id:object.id,pointer:event.pointerId,sx:event.clientX,sy:event.clientY,x:object.x,y:object.y,width:object.width};event.currentTarget.setPointerCapture(event.pointerId);}
+  function pointerMove(event:PointerEvent<HTMLDivElement>){const current=drag.current;if(!current||current.pointer!==event.pointerId||!editable)return;onMove?.(current.id,Math.round(Math.max(0,Math.min(INVITATION_WIDTH-current.width,current.x+(event.clientX-current.sx)/scale))),Math.round(Math.max(0,Math.min(INVITATION_HEIGHT-24,current.y+(event.clientY-current.sy)/scale))));}
+  function keyDown(event:KeyboardEvent<HTMLDivElement>,object:InvitationTextObject){if(!editable)return;const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];if(!direction)return;event.preventDefault();onGestureStart?.();const step=event.shiftKey?10:1;onMove?.(object.id,Math.max(0,Math.min(INVITATION_WIDTH-object.width,object.x+direction[0]*step)),Math.max(0,Math.min(INVITATION_HEIGHT-24,object.y+direction[1]*step)));}
+  return <div ref={viewport} className="invitation-canvas-viewport" style={{maxWidth:INVITATION_WIDTH*zoom,aspectRatio:`${INVITATION_WIDTH}/${INVITATION_HEIGHT}`}}><div ref={canvas} className="invitation-canvas" data-invitation-page={page} style={{width:INVITATION_WIDTH,height:INVITATION_HEIGHT,transform:`scale(${scale})`,...getInvitationBackgroundStyle(design.background)}}>
+    <div className="invitation-canvas-border" aria-hidden="true"/>
+    {design.pages[page].map(object=>{const text=invitationObjectText(object,values),style:CSSProperties={left:object.x,top:object.y,width:object.width,transform:`rotate(${object.rotation}deg)`,fontFamily:INVITATION_FONTS[object.fontId],fontSize:object.fontSize,fontWeight:object.fontWeight,fontStyle:object.fontStyle,color:object.color,textAlign:object.align,lineHeight:object.lineHeight,letterSpacing:object.letterSpacing};return <div key={object.id} data-invitation-item={object.id} data-invitation-content={object.content.kind==='field'?object.content.field:'literal'} className={`invitation-canvas-text${editable?' is-editable':''}${editable&&selectedId===object.id?' is-selected':''}`} style={style} role={editable?'button':undefined} tabIndex={editable?0:undefined} aria-label={editable?`Szöveg: ${text||'Üres szöveg'}`:undefined} onFocus={()=>editable&&onSelect?.(object.id)} onPointerDown={event=>pointerDown(event,object)} onPointerMove={pointerMove} onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} onKeyDown={event=>keyDown(event,object)}>{text}{!text&&editable&&<span className="invitation-empty-text">Üres szöveg</span>}</div>;})}
+  </div></div>;
+}

@@ -11,10 +11,10 @@ const bookId='collection-wedding-pilot-20261127';
 const sha=(value:Buffer|string)=>createHash('sha256').update(value).digest('hex');
 const canonical=(value:unknown):unknown=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([key,item])=>[key,canonical(item)])):value;
 type File={id:string;state:string;sha256:string;byteLength:number;originalUrl:string|null;provenance?:string};
-type Collection={book:{id:string};sessions:{groupId:string;files:File[]}[];settings:unknown;legacy:unknown};
+type Collection={book:{id:string};sessions:{groupId:string;files:File[]}[];settings:unknown;legacy:unknown;invitation?:unknown};
 function ensure(value:unknown,code:string):asserts value{if(!value)throw Error(code);}
 function inside(parent:string,file:string){const part=relative(resolve(parent),resolve(file));return part!==''&&!part.startsWith('..')&&!isAbsolute(part);}
-export function collectionDataFingerprint(value:Collection){return sha(JSON.stringify(canonical({book:value.book,settings:value.settings,sessions:value.sessions,legacy:value.legacy})));}
+export function collectionDataFingerprint(value:Collection){return sha(JSON.stringify(canonical({book:value.book,settings:value.settings,sessions:value.sessions,legacy:value.legacy,invitation:value.invitation??null})));}
 export function verifyArchiveOriginals(collection:Collection,archive:Map<string,Buffer>){
   const verified:{fileId:string;groupId:string;bytes:number;sha256:string;entry:string;provenance:string}[]=[],used=new Set<string>();
   for(const session of collection.sessions)for(const file of session.files){

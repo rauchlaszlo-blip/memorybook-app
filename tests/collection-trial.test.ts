@@ -9,6 +9,7 @@ import { chromium, expect } from '@playwright/test';
 import { initializeCollectionFixture, seedCollectionPage } from './collection-fixture';
 import { createCollectionTrialAccess, collectionTrialCookie, parseCollectionTrialGrant } from '../server/collection/trial';
 import { createCollectionRouter } from '../server/collection/router';
+import { invitationDesignFixture } from './collection-invitation-design-fixture';
 
 const connectionString = process.env.DATABASE_URL || 'postgresql://memorybook_test@127.0.0.1:5432/memorybook_wedding_test', database = new URL(connectionString);
 if (!['127.0.0.1', 'localhost', '[::1]'].includes(database.hostname) || !database.pathname.endsWith('_test') || process.env.WEDDING_LOCAL_DATABASE_ACK !== 'yes') throw new Error('Local acknowledged test database required');
@@ -26,6 +27,7 @@ before(async () => {
   app.get('/api/health', (_req, res) => res.json({ healthy: true }));
   app.use('/api/auth', (_req, res) => res.json({ fullAuthRoute: true })); app.use('/api/payments', (_req, res) => res.json({ paymentRoute: true })); app.get('/api/debug', (_req, res) => res.json({ debug: true }));
   app.use('/api/page-invites', (_req, res) => res.json({ scopedGuestRoute: true })); app.use('/api/invites', (_req, res) => res.json({ scopedGuestRoute: true }));
+  app.use('/invitation-backgrounds',express.static(resolve('public/invitation-backgrounds')));
   app.use(express.static(resolve('dist'))); app.use((_req, res) => res.sendFile(resolve('dist/index.html')));
   server = app.listen(0, '127.0.0.1'); await new Promise<void>(done => server.once('listening', done)); const address = server.address(); assert.ok(address && typeof address !== 'string'); origin = `http://collection.localhost:${address.port}`; loopback = `http://127.0.0.1:${address.port}`; env.PUBLIC_APP_URL = origin;
   const response = await call('/api/pilot/collection-trial/redeem', { body: { key } }); assert.equal(response.status, 200); cookie = response.headers.get('set-cookie')!.split(';')[0];
@@ -71,6 +73,21 @@ test('trial allows personal guest management only inside its designated book', a
   const renewed = await call(root + `/guests/${guest.id}/regenerate`, { cookie, body: {} });
   assert.equal(renewed.status, 200);
   assert.notEqual((await renewed.json()).guest.invitationPath, guest.invitationPath);
+});
+
+test('visual designer is owner-only and query flags cannot widen the designated trial book', async () => {
+  const root=`/api/my/books/${fixture.bookId}/collection/invitation`,current=await(await call(root,{cookie})).json(),design=invitationDesignFixture();
+  assert.equal((await call(`/my-books/${fixture.bookId}/invitation`,{cookie})).status,200);
+  assert.equal((await call(`/my-books/${other.bookId}/invitation`,{cookie})).status,404);
+  assert.equal((await call(`/my-books/${fixture.bookId}/invitation?edit=true`,{cookie})).status,404);
+  const background=await call('/invitation-backgrounds/watercolor-1.png',{cookie});assert.equal(background.status,200);assert.equal(background.headers.get('content-type'),'image/png');assert.ok((await background.arrayBuffer()).byteLength>1000);
+  const payload={expectedRevision:current.revision,coupleNames:'Fiktív próbaszerkesztő pár',invitationText:'Mentett fiktív meghívó',eventDate:'2027-06-12T15:00',eventLocation:'Fiktív helyszín',design};
+  assert.equal((await call(root,{cookie,method:'PUT',body:payload})).status,200);
+  assert.deepEqual((await(await call(root,{cookie})).json()).design,design);
+  assert.equal((await call(root+'?edit=true',{method:'PUT',body:{...payload,expectedRevision:current.revision+1}})).status,401);
+  assert.equal((await call(`/api/my/books/${other.bookId}/collection/invitation`,{cookie,method:'PUT',body:payload})).status,404);
+  assert.equal((await call(root,{cookie,method:'PUT',body:payload,origin:'https://foreign.invalid'})).status,403);
+  assert.equal((await call(root,{cookie,method:'PUT',body:payload})).status,409);
 });
 
 test('same-book guest handoff remains scoped; invalid, expired, duplicate and revoked cookies cannot elevate', async () => {

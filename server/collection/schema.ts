@@ -58,6 +58,14 @@ export async function migrateCollection(pool:Pool){
         INSERT INTO collection_schema_migrations(version) VALUES('20261203-personal-library-v1');
       `);
     }
+    if(!(await db.query("SELECT 1 FROM collection_schema_migrations WHERE version='20261203-invitation-design-v1'")).rowCount){
+      await db.query(`ALTER TABLE collection_invitation_settings ADD COLUMN design_json JSONB;
+        ALTER TABLE collection_invitation_settings ADD CONSTRAINT collection_invitation_design_object
+          CHECK(design_json IS NULL OR jsonb_typeof(design_json)='object');
+        ALTER TABLE collection_invitation_settings ADD CONSTRAINT collection_invitation_design_size
+          CHECK(design_json IS NULL OR octet_length(design_json::text)<=65536);
+        INSERT INTO collection_schema_migrations(version) VALUES('20261203-invitation-design-v1');`);
+    }
     await db.query('COMMIT');
   }catch(error){await db.query('ROLLBACK');throw error;}finally{db.release();}
 }

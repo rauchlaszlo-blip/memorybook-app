@@ -1,0 +1,2 @@
+# Preserve upstream font licenses byte-for-byte, including original whitespace.
+public/invitation-fonts/LICENSE-*.txt -text -whitespace

@@ -10,6 +10,8 @@ import { Pool } from 'pg';
 import sharp from 'sharp';
 import { initializeCollectionFixture, seedCollectionPage } from './collection-fixture';
 import { createCollectionService } from '../server/collection/service';
+import { createCollectionInvitations } from '../server/collection/invitations';
+import { invitationDesignFixture } from './collection-invitation-design-fixture';
 
 test('real PostgreSQL dump/restore preserves originals, partial chunks, relations and editable snapshots', { skip: !process.env.COLLECTION_TEST_DATABASE_URL || !process.env.COLLECTION_PG_BIN }, async () => {
   const url = new URL(process.env.COLLECTION_TEST_DATABASE_URL!);
@@ -36,6 +38,7 @@ test('real PostgreSQL dump/restore preserves originals, partial chunks, relation
     const incomplete = Buffer.alloc(300_000, 19), partialId = randomUUID();
     await service.begin({ token: partialPage.token }, { id: partialId, kind: 'audio', fileName: 'interrupted.wav', mimeType: 'audio/wav', byteLength: incomplete.length, sha256: createHash('sha256').update(incomplete).digest('hex') });
     await service.chunk({ token: partialPage.token }, partialId, 0, incomplete.subarray(0, 262144));
+    const savedInvitation=await createCollectionInvitations(source,{}).saveSettings({ownerId:page.ownerId,bookId:page.bookId},{expectedRevision:0,coupleNames:'Fiktív mentési pár',invitationText:'Megőrzött vizuális meghívó',eventDate:'2027-06-12T15:00',eventLocation:'Fiktív kert',design:invitationDesignFixture()});
     const filename = join(directory, 'synthetic.dump');
     const executable = (name: string) => join(process.env.COLLECTION_PG_BIN!, name + (process.platform === 'win32' ? '.exe' : ''));
     const env = { ...process.env, PGHOST: url.hostname, PGPORT: url.port || '5432', PGUSER: decodeURIComponent(url.username), PGPASSWORD: decodeURIComponent(url.password) };
@@ -51,6 +54,7 @@ test('real PostgreSQL dump/restore preserves originals, partial chunks, relation
     assert.equal(list.sessions[0].canvasData.objects[1].type, 'Path');
     assert.deepEqual((await restarted.status({ token: partialPage.token }, partialId)).file.receivedChunks, [0]);
     assert.equal((await restored.query('SELECT count(*)::int n FROM collection_files')).rows[0].n, 2);
+    assert.deepEqual(await createCollectionInvitations(restored,{}).getSettings({ownerId:page.ownerId,bookId:page.bookId}),savedInvitation);
   } finally {
     await Promise.all(pools.map(pool => pool.end()));
     for (const name of created.reverse()) {

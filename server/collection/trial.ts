@@ -23,7 +23,7 @@ export function parseCollectionTrialGrant(raw: string | undefined): CollectionTr
   return grant as CollectionTrialGrant;
 }
 function publicAsset(req: Request) {
-  return ['GET', 'HEAD'].includes(req.method) && (pathname(req) === entry || /^\/(?:assets|fonts|cover-backgrounds)\/[A-Za-z\d_./-]+$/.test(pathname(req)) || /^\/favicon\.(ico|png|svg)$/.test(pathname(req)));
+  return ['GET', 'HEAD'].includes(req.method) && (pathname(req) === entry || /^\/(?:assets|fonts|cover-backgrounds|invitation-backgrounds|invitation-fonts)\/[A-Za-z\d_./-]+$/.test(pathname(req)) || /^\/favicon\.(ico|png|svg)$/.test(pathname(req)));
 }
 
 /** Mount before auth/APIs/SPA. A trial cookie never falls back to a full owner session. */
@@ -51,7 +51,7 @@ export function createCollectionTrialAccess(pool: Pool, env: Environment = proce
     const path = pathname(req), read = req.method === 'GET' || req.method === 'HEAD', bookId = access.grant.bookId;
     if (path.includes('%') || path.includes('\\') || path.split('/').some(part => part === '.' || part === '..') || Object.keys(req.query).length) return null;
     if (read && path === api + '/session') return 'session';
-    if (read && (path === '/' || path === `/my-books/${bookId}/materials`)) return 'html';
+    if (read && (path === '/' || path === `/my-books/${bookId}/materials` || path === `/my-books/${bookId}/invitation`)) return 'html';
     const root = `/api/my/books/${bookId}/collection`;
     if (read && [root, root + '/manifest.json', root + '/archive.zip', root + '-settings', root + '/invitation', root + '/guests'].includes(path)) return 'owner';
     if (req.method === 'PUT' && path === root + '-settings') return 'owner';

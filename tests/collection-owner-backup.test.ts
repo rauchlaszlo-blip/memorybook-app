@@ -13,4 +13,8 @@ test('owner emergency backup checks retained original bytes and refuses unexpect
   assert.throws(()=>verifyArchiveOriginals(data,new Map([...archive,['originals/unexpected.bin',bytes]])),/ARCHIVE_UNEXPECTED_ORIGINAL/);
   const exported={...data,exportedAt:'2026-11-28T00:00:00Z',format:'memorybook-collection'};assert.equal(collectionDataFingerprint(exported),collectionDataFingerprint(data));
   assert.notEqual(collectionDataFingerprint({...data,settings:{revision:1}}),collectionDataFingerprint(data));
+  const withInvitation={...data,invitation:{revision:1,coupleNames:'Fiktív pár',design:{version:1,pages:{front:[],details:[]}}}};
+  assert.notEqual(collectionDataFingerprint(withInvitation),collectionDataFingerprint(data));
+  assert.notEqual(collectionDataFingerprint({...withInvitation,invitation:{...withInvitation.invitation,design:{version:1,pages:{front:[{id:'changed'}],details:[]}}}}),collectionDataFingerprint(withInvitation));
+  assert.equal(collectionDataFingerprint({...data,invitation:null}),collectionDataFingerprint(data));
 });

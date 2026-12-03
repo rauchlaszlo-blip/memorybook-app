@@ -1,0 +1,311 @@
+{
+  "retrievedAt": "2026-12-03T20:51:53.211Z",
+  "source": "Official Google Fonts CSS2 and fonts.gstatic.com",
+  "sourceCssUrl": "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400..700;1,400..700&family=Noto+Sans:ital,wght@0,100..900;1,100..900&family=Caveat:wght@400..700&display=swap",
+  "sourceCssSha256": "28dbdae51d34caf6bf8a51011529e596c932fdc0ddebc05a449edde56519c637",
+  "sourceRepository": "https://github.com/google/fonts",
+  "licenseSourceCommit": "ea38d571f5afd617cab890d5e86377c75ced3e99",
+  "license": "SIL Open Font License 1.1",
+  "delivery": "Same-origin static /invitation-fonts/; no external font requests at runtime.",
+  "format": "Unmodified official variable WOFF2 latin and latin-ext subsets (TTF family total would exceed 3 MiB).",
+  "hungarianSupport": {
+    "text": "ÁÉÍÓÖŐÚÜŰ áéíóöőúüű",
+    "evidence": "Official METADATA.pb declares latin and latin-ext for all three families. Official CSS unicode ranges include U+0000-00FF and U+0100-02BA, covering Hungarian accented Latin letters including U+0150/U+0151 and U+0170/U+0171."
+  },
+  "caveatItalic": "Normal variable face only; browser may synthesize italic, as requested.",
+  "fontFileCount": 10,
+  "totalFontBytes": 656852,
+  "files": [
+    {
+      "file": "public/invitation-fonts/caveat-normal-latin-ext.woff2",
+      "sourceUrl": "https://fonts.gstatic.com/s/caveat/v23/Wnz6HAc5bAfYB2Q7aDYYmg8.woff2",
+      "family": "Caveat",
+      "cssFamily": "MemoryBook Caveat",
+      "style": "normal",
+      "weightRange": "400 700",
+      "subset": "latin-ext",
+      "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+      "bytes": 29472,
+      "sha256": "f626b95c1efa95cf6b7c9b043d3bbe8862b6abbe5f55a082102f33f7de2fd4f9"
+    },
+    {
+      "file": "public/invitation-fonts/caveat-normal-latin.woff2",
+      "sourceUrl": "https://fonts.gstatic.com/s/caveat/v23/Wnz6HAc5bAfYB2Q7ZjYY.woff2",
+      "family": "Caveat",
+      "cssFamily": "MemoryBook Caveat",
+      "style": "normal",
+      "weightRange": "400 700",
+      "subset": "latin",
+      "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+      "bytes": 74932,
+      "sha256": "891951df5e8b5b0f0bc760d31375405e795c666b5add70437de12d4a6482b33f"
+    },
+    {
+      "file": "public/invitation-fonts/lora-italic-latin-ext.woff2",
+      "sourceUrl": "https://fonts.gstatic.com/s/lora/v37/0QIhMX1D_JOuMw_LL_tLp_A.woff2",
+      "family": "Lora",
+      "cssFamily": "MemoryBook Lora",
+      "style": "italic",
+      "weightRange": "400 700",
+      "subset": "latin-ext",
+      "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+      "bytes": 21128,
+      "sha256": "45f989df83f3a9f40007d2ecdea98bff248c8767a1a0bbe60e94fb37b605ecee"
+    },
+    {
+      "file": "public/invitation-fonts/lora-italic-latin.woff2",
+      "sourceUrl": "https://fonts.gstatic.com/s/lora/v37/0QIhMX1D_JOuMw_LIftL.woff2",
+      "family": "Lora",
+      "cssFamily": "MemoryBook Lora",
+      "style": "italic",
+      "weightRange": "400 700",
+      "subset": "latin",
+      "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+      "bytes": 40772,
+      "sha256": "d824d807d4d832d12c87932d0b8ec1314dcfd502157a56dee6bb04cf8a3768ae"
+    },
+    {
+      "file": "public/invitation-fonts/lora-normal-latin-ext.woff2",
+      "sourceUrl": "https://fonts.gstatic.com/s/lora/v37/0QIvMX1D_JOuMwT7I-NP.woff2",
+      "family": "Lora",
+      "cssFamily": "MemoryBook Lora",
+      "style": "normal",
+      "weightRange": "400 700",
+      "subset": "latin-ext",
+      "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+      "bytes": 20088,
+      "sha256": "2a2d9c22c9863086a23f5013fede1428585321812b25f2662542c39d02967c5e"
+    },
+    {
+      "file": "public/invitation-fonts/lora-normal-latin.woff2",
+      "sourceUrl": "https://fonts.gstatic.com/s/lora/v37/0QIvMX1D_JOuMwr7Iw.woff2",
+      "family": "Lora",
+      "cssFamily": "MemoryBook Lora",
+      "style": "normal",
+      "weightRange": "400 700",
+      "subset": "latin",
+      "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+      "bytes": 37788,
+      "sha256": "ddb8c66035104e233fc024669183aad3738b6daa16deee2ebb1241bd0f98ace1"
+    },
+    {
+      "file": "public/invitation-fonts/noto-sans-italic-latin-ext.woff2",
+      "sourceUrl": "https://fonts.gstatic.com/s/notosans/v42/o-0ZIpQlx3QUlC5A4PNr4C5OaxRsfNNlKbCePevtt3OmDyw.woff2",
+      "family": "Noto Sans",
+      "cssFamily": "MemoryBook Noto Sans",
+      "style": "italic",
+      "weightRange": "100 900",
+      "subset": "latin-ext",
+      "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+      "bytes": 189372,
+      "sha256": "7eccdb25aca0edb020461eff7ce779debc787c08b1e7d2abbd7d1c4ee18ff816"
+    },
+    {
+      "file": "public/invitation-fonts/noto-sans-italic-latin.woff2",
+      "sourceUrl": "https://fonts.gstatic.com/s/notosans/v42/o-0ZIpQlx3QUlC5A4PNr4C5OaxRsfNNlKbCePevtuXOm.woff2",
+      "family": "Noto Sans",
+      "cssFamily": "MemoryBook Noto Sans",
+      "style": "italic",
+      "weightRange": "100 900",
+      "subset": "latin",
+      "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+      "bytes": 39520,
+      "sha256": "b21ff49befe2af5b88a3b622b3446e83199229f15ea7571a9313b15ed706298b"
+    },
+    {
+      "file": "public/invitation-fonts/noto-sans-normal-latin-ext.woff2",
+      "sourceUrl": "https://fonts.gstatic.com/s/notosans/v42/o-0bIpQlx3QUlC5A4PNB6Ryti20_6n1iPHjc5aDdu2ui.woff2",
+      "family": "Noto Sans",
+      "cssFamily": "MemoryBook Noto Sans",
+      "style": "normal",
+      "weightRange": "100 900",
+      "subset": "latin-ext",
+      "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+      "bytes": 167960,
+      "sha256": "6d5a79315528df191b9d86f97b0c4272a8b588fcb166773fe6588ac795de0613"
+    },
+    {
+      "file": "public/invitation-fonts/noto-sans-normal-latin.woff2",
+      "sourceUrl": "https://fonts.gstatic.com/s/notosans/v42/o-0bIpQlx3QUlC5A4PNB6Ryti20_6n1iPHjc5a7duw.woff2",
+      "family": "Noto Sans",
+      "cssFamily": "MemoryBook Noto Sans",
+      "style": "normal",
+      "weightRange": "100 900",
+      "subset": "latin",
+      "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+      "bytes": 35820,
+      "sha256": "51ca196f49a33e79e7870ff88ebd2829a3f627a51e7d690986618f0e7ad2b52d"
+    }
+  ],
+  "licenses": [
+    {
+      "family": "Lora",
+      "license": "SIL Open Font License 1.1",
+      "file": "public/invitation-fonts/LICENSE-Lora.txt",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/ea38d571f5afd617cab890d5e86377c75ced3e99/ofl/lora/OFL.txt",
+      "metadataUrl": "https://raw.githubusercontent.com/google/fonts/ea38d571f5afd617cab890d5e86377c75ced3e99/ofl/lora/METADATA.pb",
+      "bytes": 4423,
+      "sha256": "1d9a970809ac804b582a6ce7f0ebc4e7fefcbfd7ff6299cad35ee656a21be716",
+      "officialSubsets": [
+        "latin",
+        "latin-ext"
+      ]
+    },
+    {
+      "family": "Noto Sans",
+      "license": "SIL Open Font License 1.1",
+      "file": "public/invitation-fonts/LICENSE-Noto-Sans.txt",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/ea38d571f5afd617cab890d5e86377c75ced3e99/ofl/notosans/OFL.txt",
+      "metadataUrl": "https://raw.githubusercontent.com/google/fonts/ea38d571f5afd617cab890d5e86377c75ced3e99/ofl/notosans/METADATA.pb",
+      "bytes": 4396,
+      "sha256": "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a",
+      "officialSubsets": [
+        "latin",
+        "latin-ext"
+      ]
+    },
+    {
+      "family": "Caveat",
+      "license": "SIL Open Font License 1.1",
+      "file": "public/invitation-fonts/LICENSE-Caveat.txt",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/ea38d571f5afd617cab890d5e86377c75ced3e99/ofl/caveat/OFL.txt",
+      "metadataUrl": "https://raw.githubusercontent.com/google/fonts/ea38d571f5afd617cab890d5e86377c75ced3e99/ofl/caveat/METADATA.pb",
+      "bytes": 4385,
+      "sha256": "1f9d81d094273d82f3898a1ee8b598a717d050ecbf5ff7bede105b704880157b",
+      "officialSubsets": [
+        "latin",
+        "latin-ext"
+      ]
+    }
+  ],
+  "browserVerification": {
+    "engine": "Installed desktop Chrome / Playwright",
+    "method": "CDP CSS.getPlatformFontsForNode after document.fonts.ready",
+    "text": "ÁÉÍÓÖŐÚÜŰáéíóöőúüű",
+    "allGlyphsCustom": true,
+    "externalRequests": 0,
+    "faces": [
+      {
+        "family": "Lora",
+        "style": "normal",
+        "weight": 400,
+        "allGlyphsFromCustomFont": true,
+        "platformFamilies": [
+          "Lora"
+        ],
+        "glyphCount": 18
+      },
+      {
+        "family": "Lora",
+        "style": "normal",
+        "weight": 700,
+        "allGlyphsFromCustomFont": true,
+        "platformFamilies": [
+          "Lora"
+        ],
+        "glyphCount": 18
+      },
+      {
+        "family": "Lora",
+        "style": "italic",
+        "weight": 400,
+        "allGlyphsFromCustomFont": true,
+        "platformFamilies": [
+          "Lora"
+        ],
+        "glyphCount": 18
+      },
+      {
+        "family": "Lora",
+        "style": "italic",
+        "weight": 700,
+        "allGlyphsFromCustomFont": true,
+        "platformFamilies": [
+          "Lora"
+        ],
+        "glyphCount": 18
+      },
+      {
+        "family": "Noto Sans",
+        "style": "normal",
+        "weight": 400,
+        "allGlyphsFromCustomFont": true,
+        "platformFamilies": [
+          "Noto Sans"
+        ],
+        "glyphCount": 18
+      },
+      {
+        "family": "Noto Sans",
+        "style": "normal",
+        "weight": 700,
+        "allGlyphsFromCustomFont": true,
+        "platformFamilies": [
+          "Noto Sans"
+        ],
+        "glyphCount": 18
+      },
+      {
+        "family": "Noto Sans",
+        "style": "italic",
+        "weight": 400,
+        "allGlyphsFromCustomFont": true,
+        "platformFamilies": [
+          "Noto Sans"
+        ],
+        "glyphCount": 18
+      },
+      {
+        "family": "Noto Sans",
+        "style": "italic",
+        "weight": 700,
+        "allGlyphsFromCustomFont": true,
+        "platformFamilies": [
+          "Noto Sans"
+        ],
+        "glyphCount": 18
+      },
+      {
+        "family": "Caveat",
+        "style": "normal",
+        "weight": 400,
+        "allGlyphsFromCustomFont": true,
+        "platformFamilies": [
+          "Caveat"
+        ],
+        "glyphCount": 18
+      },
+      {
+        "family": "Caveat",
+        "style": "normal",
+        "weight": 700,
+        "allGlyphsFromCustomFont": true,
+        "platformFamilies": [
+          "Caveat"
+        ],
+        "glyphCount": 18
+      },
+      {
+        "family": "Caveat",
+        "style": "italic",
+        "weight": 400,
+        "allGlyphsFromCustomFont": true,
+        "platformFamilies": [
+          "Caveat"
+        ],
+        "glyphCount": 18
+      },
+      {
+        "family": "Caveat",
+        "style": "italic",
+        "weight": 700,
+        "allGlyphsFromCustomFont": true,
+        "platformFamilies": [
+          "Caveat"
+        ],
+        "glyphCount": 18
+      }
+    ],
+    "physicalSamsungAndIPhone": false
+  }
+}
