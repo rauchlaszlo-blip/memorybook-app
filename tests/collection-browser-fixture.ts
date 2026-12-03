@@ -4,6 +4,7 @@ import {Pool} from 'pg';
 import path from 'node:path';
 import {createCollectionRouter} from '../server/collection/router';
 import {initializeCollectionFixture,seedCollectionPage} from './collection-fixture';
+import {startCollectionWorker} from '../server/collection/worker';
 
 /** Real collection API/storage/decoder; only legacy canvas preview upload is a local test adapter. */
 export async function startCollectionBrowserFixture(){
@@ -11,7 +12,8 @@ export async function startCollectionBrowserFixture(){
  if(!['127.0.0.1','localhost','[::1]'].includes(url.hostname)||!url.pathname.endsWith('_test')||process.env.WEDDING_LOCAL_DATABASE_ACK!=='yes')throw new Error('Local acknowledged test database required');
  const schema='browser_collection_'+randomUUID().replaceAll('-',''),admin=new Pool({connectionString});await admin.query(`CREATE SCHEMA ${schema}`);const pool=new Pool({connectionString,options:`-c search_path=${schema}`});
  try{
-  await initializeCollectionFixture(pool);const fixture=await seedCollectionPage(pool),app=express(),previews=new Map<string,Buffer>(),env={NODE_ENV:'test',PUBLIC_APP_URL:''};
+  await initializeCollectionFixture(pool);const fixture=await seedCollectionPage(pool),app=express(),previews=new Map<string,Buffer>(),env={NODE_ENV:'test',PUBLIC_APP_URL:'',BETTER_AUTH_SECRET:'fictional-local-browser-invitation-secret-0123456789'};
+  const worker=startCollectionWorker(pool,{intervalMs:100,env});
   app.use(createCollectionRouter({pool,env,getSession:async req=>{
    const value=req.get('x-test-owner')||(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('collection-test-owner='))?.slice('collection-test-owner='.length);
    return value==='owner-a'?{user:{id:value}}:null;
@@ -35,6 +37,6 @@ export async function startCollectionBrowserFixture(){
   const server=app.listen(0,'127.0.0.1');await new Promise<void>(r=>server.once('listening',r));const address=server.address();if(!address||typeof address==='string')throw new Error('Local fixture did not listen');
   const origin='http://collection.localhost:'+address.port,loopbackOrigin='http://127.0.0.1:'+address.port;
   env.PUBLIC_APP_URL=origin;
-  return{...fixture,origin,loopbackOrigin,pool,ownerCookie:{name:'collection-test-owner',value:fixture.ownerId,url:origin},close:async()=>{await new Promise<void>(r=>server.close(()=>r()));await pool.end();await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);await admin.end();}};
+  return{...fixture,origin,loopbackOrigin,pool,ownerCookie:{name:'collection-test-owner',value:fixture.ownerId,url:origin},close:async()=>{await new Promise<void>(r=>server.close(()=>r()));await worker.stop();await pool.end();await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);await admin.end();}};
  }catch(error){await pool.end();await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);await admin.end();throw error;}
 }

@@ -15,6 +15,9 @@ import {migrateCollection} from './collection/schema';
 import {initializeCollectionDatabase,seedCollectionPilot,collectionPublicSnapshot} from './collection/database-isolation';
 import {createCollectionTrialAccess} from './collection/trial';
 import {lockCollectionPilotSave,saveCollectionPilotPreview} from './collection/pilot-preview';
+import {assertPersonalPageAccess} from './collection/invitations';
+import {startCollectionWorker} from './collection/worker';
+import {CollectionError} from './collection/service';
 import { getInvoicingCapabilities } from './invoicing';
 import { getPayPalCapabilities, PayPalAdapterError } from './payments/paypal';
 import {
@@ -2991,6 +2994,7 @@ app.put('/api/page-invites/:token', async (req, res) => {
     }
 
     if (inviteResult.rows[0].bookType === 'event') {
+      await assertPersonalPageAccess(client,inviteResult.rows[0].id);
       eventBookId = inviteResult.rows[0].bookId;
     }
 
@@ -3035,6 +3039,7 @@ app.put('/api/page-invites/:token', async (req, res) => {
     });
   } catch (err: any) {
     await client.query('ROLLBACK').catch(() => {});
+    if(err instanceof CollectionError&&err.code==='INVITE_REVOKED'){res.status(err.status).json({error:err.code});return;}
     console.error('Invite page save error:', err);
 
     if (eventBookId) {
@@ -3116,6 +3121,7 @@ app.post('/api/page-invites/:token/submit', async (req, res) => {
     }
 
     if (pageResult.rows[0].bookType === 'event') {
+      await assertPersonalPageAccess(client,pageResult.rows[0].id);
       eventBookId = pageResult.rows[0].bookId;
       // Once original-media collection starts, only its atomic commit may finalize.
       const collection = await client.query('SELECT 1 FROM collection_groups WHERE page_id=$1', [pageResult.rows[0].id]);
@@ -3177,6 +3183,7 @@ app.post('/api/page-invites/:token/submit', async (req, res) => {
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
+    if(err instanceof CollectionError&&err.code==='INVITE_REVOKED'){res.status(err.status).json({error:err.code});return;}
     console.error('Invite page submit error:', err);
     if (eventBookId) {
       recordEventUsageEvent({
@@ -3329,6 +3336,7 @@ app.post('/api/invites/:token/page-session', publicRateLimit({ windowMs: 60_000,
        WHERE book_id = $1
          AND event_device_id = $2
          AND invite_status IN ('invited', 'draft')
+         AND NOT EXISTS(SELECT 1 FROM collection_guest_pages gp WHERE gp.page_id=pages.id)
        ORDER BY invite_created_at DESC
        LIMIT 1`,
       [book.id, deviceId]
@@ -4517,8 +4525,14 @@ async function startServer(): Promise<void> {
 
     const port = Number(process.env.PORT) || 3001;
 
-    app.listen(port, '0.0.0.0', () => {
+    const worker=startCollectionWorker(pool);
+    const server=app.listen(port, '0.0.0.0', () => {
       console.log(`MemoryBook backend running on port ${port}`);
+    });
+    process.once('SIGTERM',()=>{
+      const deadline=setTimeout(()=>process.exit(0),25000);deadline.unref();
+      const closed=new Promise<void>(resolve=>server.close(()=>resolve()));
+      void Promise.all([closed,worker.stop()]).then(()=>pool.end()).then(()=>{clearTimeout(deadline);process.exit(0);}).catch(()=>{console.warn('Collection shutdown interrupted; durable jobs resume after lease expiry.');process.exit(1);});
     });
   } catch (err) {
     console.error('Backend startup error:', err);

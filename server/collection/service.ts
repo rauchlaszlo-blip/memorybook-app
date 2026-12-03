@@ -1,6 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import type {Pool,PoolClient,QueryResultRow} from 'pg';
 import {validateCollectionMedia} from './validation';
+import {assertPersonalPageAccess} from './invitations';
 
 export type Kind='photo'|'audio'|'video';
 type Row=QueryResultRow;
@@ -27,12 +28,13 @@ const id=(v:unknown)=>{if(typeof v!=='string'||!uuid.test(v))throw new Collectio
 function labels(value:unknown){if(!Array.isArray(value)||value.length>100)throw new CollectionError('INVALID_LABELS');const result=value.map((v,index)=>{const x=strict(v,['id','label','order']);if(x.order!==index)throw new CollectionError('INVALID_LABEL_ORDER');return{id:id(x.id),label:text(x.label,120),order:index};});if(new Set(result.map(x=>x.id)).size!==result.length)throw new CollectionError('DUPLICATE_LABEL');return result;}
 function selected(value:unknown){if(!Array.isArray(value)||value.length>100)throw new CollectionError('INVALID_SELECTION');const result=value.map(id);if(new Set(result).size!==result.length)throw new CollectionError('INVALID_SELECTION');return result;}
 const iso=(value:unknown)=>value?new Date(value as string).toISOString():null;
-function fileState(row:Row){return row.state==='processing'&&(!row.lease_until||new Date(row.lease_until).getTime()<=Date.now())?'failed':row.state;}
+function fileState(row:Row){return row.state;}
 function fileView(row:Row,actor:CollectionActor,received:number[]=[]){
   const prefix='token'in actor?`/api/collection/invites/${encodeURIComponent(actor.token)}/files/${row.id}`:`/api/my/books/${encodeURIComponent(row.book_id)}/collection/files/${row.id}`;
   const state=fileState(row),ready=row.state==='ready',owner='ownerId'in actor;
   return{id:row.id,kind:row.kind,fileName:row.file_name,mimeType:row.mime_hint,byteLength:row.byte_length,sha256:row.actual_sha256||row.sha256,expectedSha256:row.sha256,state,
     receivedChunks:received,chunkCount:row.chunk_count,chunkBytes,errorCode:state==='failed'?(row.error_code||'PROCESSING_INTERRUPTED'):null,retryAvailable:state==='failed'&&row.has_original,
+    originalVerified:Boolean(row.has_original&&row.actual_sha256===row.sha256),processingStatus:state==='processing'&&(!row.lease_until||new Date(row.lease_until).getTime()<=Date.now())?'received':state,
     actualMimeType:row.actual_mime??null,width:row.width??null,height:row.height??null,durationSeconds:row.duration_seconds??null,captureTime:row.captured_at??null,captureTimeSource:row.capture_time_source??null,
     uploadedAt:iso(row.created_at),updatedAt:iso(row.updated_at),provenance:row.has_original&&row.actual_sha256===row.sha256?'original_bytes_verified':row.has_original?'original_bytes_unverified':'upload_incomplete',
     originalUrl:row.has_original&&(owner||ready)?prefix+'/original':null,previewUrl:ready&&row.has_preview?prefix+'/preview':null,playbackUrl:ready&&row.has_playback?prefix+'/playback':null};
@@ -45,6 +47,7 @@ export function createCollectionService(pool:Pool,limits=collectionLimits(),vali
     const found=(await db.query(`SELECT b.id,b.title,b.owner_user_id,b.event_is_open,b.event_opens_at,b.event_closes_at,p.id AS page_id FROM pages p JOIN books b ON b.id=p.book_id WHERE p.invite_token=$1 AND b.book_type='event'${write?' FOR UPDATE OF b':''}`,[actor.token])).rows[0];
     if(!found)throw new CollectionError('INVITE_NOT_FOUND',404);
     const page=(await db.query(`SELECT id,book_id,version,canvas_json,event_guest_data,event_device_id,invite_status,invite_created_at,submitted_at,updated_at FROM pages WHERE id=$1${write?' FOR UPDATE':''}`,[found.page_id])).rows[0];
+    await assertPersonalPageAccess(db,page.id);
     if(write){if(page.invite_status==='submitted')throw new CollectionError('ALREADY_SUBMITTED',409);if(!found.event_is_open||found.event_opens_at&&new Date(found.event_opens_at).getTime()>Date.now()||found.event_closes_at&&new Date(found.event_closes_at).getTime()<=Date.now())throw new CollectionError('EVENT_CLOSED',410);if(page.invite_created_at&&new Date(page.invite_created_at).getTime()+14*86400000<=Date.now())throw new CollectionError('INVITE_EXPIRED',410);}
     return{book:found,page};
   }
@@ -64,16 +67,41 @@ export function createCollectionService(pool:Pool,limits=collectionLimits(),vali
   async function status(actor:CollectionActor,fileId:string){const {row}=await file(pool,actor,fileId);return{file:await view(pool,row,actor)};}
   async function chunk(actor:CollectionActor,fileId:string,index:number,bytes:Buffer){return transaction(async db=>{const {row}=await file(db,actor,fileId,true);if(row.state!=='uploading')throw new CollectionError('FILE_NOT_UPLOADING',409);if(!Number.isSafeInteger(index)||index<0||index>=row.chunk_count||bytes.length!==Math.min(chunkBytes,row.byte_length-index*chunkBytes))throw new CollectionError('INVALID_CHUNK');
     const prior=(await db.query('SELECT sha256 FROM collection_chunks WHERE file_id=$1 AND chunk_index=$2',[row.id,index])).rows[0],hash=sha(bytes);if(prior&&prior.sha256!==hash)throw new CollectionError('CHUNK_CONFLICT',409);if(!prior)await db.query('INSERT INTO collection_chunks(file_id,chunk_index,bytes,sha256) VALUES($1,$2,$3,$4)',[row.id,index,bytes,hash]);await db.query('UPDATE collection_files SET updated_at=CURRENT_TIMESTAMP WHERE id=$1',[row.id]);return{file:await view(db,row,actor)};});}
+  /** Receive AV originals durably; decoding is independent of the HTTP request.
+   * Photos retain the existing immediate preview needed by the canvas editor. */
+  async function receive(actor:CollectionActor,fileId:string){
+    const current=await file(pool,actor,fileId);
+    if(current.row.kind==='photo')return complete(actor,fileId);
+    const result=await transaction(async db=>{
+      const {row}=await file(db,actor,fileId,true);
+      if(row.state==='removed')throw new CollectionError('FILE_REMOVED',409);
+      if(row.state==='ready'||row.state==='processing'&&row.has_original&&row.actual_sha256===row.sha256)return{file:await view(db,row,actor)};
+      let bytes:Buffer;
+      if(row.has_original)bytes=(await db.query('SELECT original_bytes FROM collection_files WHERE id=$1',[row.id])).rows[0].original_bytes;
+      else{
+        const chunks=(await db.query('SELECT chunk_index,bytes FROM collection_chunks WHERE file_id=$1 ORDER BY chunk_index',[row.id])).rows;
+        if(chunks.length!==row.chunk_count||chunks.some((r,i)=>r.chunk_index!==i))throw new CollectionError('UPLOAD_INCOMPLETE',409);
+        bytes=Buffer.concat(chunks.map(r=>r.bytes));
+      }
+      const actual=sha(bytes),verified=actual===row.sha256;
+      const updated=(await db.query(`UPDATE collection_files SET original_bytes=COALESCE(original_bytes,$2),actual_sha256=$3,state=$4,error_code=$5,lease_token=NULL,lease_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=$1 RETURNING ${meta}`,[row.id,bytes,actual,verified?'processing':'failed',verified?null:'HASH_MISMATCH'])).rows[0];
+      await db.query('DELETE FROM collection_chunks WHERE file_id=$1',[row.id]);
+      return{file:await view(db,updated,actor)};
+    });
+    if(!result.file.originalVerified)throw new CollectionError('HASH_MISMATCH',422);
+    return result;
+  }
   async function complete(actor:CollectionActor,fileId:string){
     const claimed=await transaction(async db=>{const {row}=await file(db,actor,fileId,true);if(row.state==='ready')return{ready:await view(db,row,actor),lease:null,bytes:null,row};if(row.state==='removed')throw new CollectionError('FILE_REMOVED',409);if(row.state==='processing'&&row.lease_until&&new Date(row.lease_until).getTime()>Date.now())throw new CollectionError('PROCESSING_BUSY',409);
       let bytes:Buffer;if(row.has_original)bytes=(await db.query('SELECT original_bytes FROM collection_files WHERE id=$1',[row.id])).rows[0].original_bytes;
       else{const chunks=(await db.query('SELECT chunk_index,bytes FROM collection_chunks WHERE file_id=$1 ORDER BY chunk_index',[row.id])).rows;if(chunks.length!==row.chunk_count||chunks.some((r,i)=>r.chunk_index!==i))throw new CollectionError('UPLOAD_INCOMPLETE',409);bytes=Buffer.concat(chunks.map(r=>r.bytes));}
       const lease=randomUUID();await db.query("UPDATE collection_files SET original_bytes=COALESCE(original_bytes,$2),actual_sha256=$3,state='processing',error_code=NULL,lease_token=$4,lease_until=CURRENT_TIMESTAMP+($5*interval '1 millisecond'),updated_at=CURRENT_TIMESTAMP WHERE id=$1",[row.id,bytes,sha(bytes),lease,leaseMs]);await db.query('DELETE FROM collection_chunks WHERE file_id=$1',[row.id]);return{ready:null,lease,bytes,row};});
     if(claimed.ready)return{file:claimed.ready};
+    const heartbeat=setInterval(()=>{void pool.query("UPDATE collection_files SET lease_until=CURRENT_TIMESTAMP+($3*interval '1 millisecond') WHERE id=$1 AND lease_token=$2 AND state='processing' AND lease_until>CURRENT_TIMESTAMP",[fileId,claimed.lease,leaseMs]).catch(()=>undefined);},30000);heartbeat.unref();
     try{if(sha(claimed.bytes!)!==claimed.row.sha256)throw new CollectionError('HASH_MISMATCH',422);const kind=claimed.row.kind as Kind,decoded=await validate(claimed.bytes!,kind,{maxBytes:limits[kind].maxBytes,maxDurationSeconds:kind==='photo'?20:limits[kind].maxDurationSeconds,maxPixels:40_000_000});
       return await transaction(async db=>{const {row}=await file(db,actor,fileId,true);if(row.lease_until&&new Date(row.lease_until).getTime()<=Date.now())throw new CollectionError('PROCESSING_INTERRUPTED',409);const check=(await db.query('SELECT lease_token FROM collection_files WHERE id=$1',[row.id])).rows[0];if(check.lease_token!==claimed.lease||row.state==='removed')throw new CollectionError('PROCESSING_INTERRUPTED',409);await quota(db,row.book_id,(decoded.preview?.length||0)+(decoded.playback?.length||0));
         const updated=(await db.query(`UPDATE collection_files SET state='ready',actual_mime=$2,width=$3,height=$4,duration_seconds=$5,captured_at=$6,capture_time_source=$7,preview_bytes=$8,playback_bytes=$9,playback_mime=$10,error_code=NULL,lease_token=NULL,lease_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=$1 RETURNING ${meta}`,[row.id,decoded.mimeType,decoded.width,decoded.height,decoded.durationSeconds,decoded.capturedAt,decoded.captureTimeSource,decoded.preview,decoded.playback,decoded.playbackMimeType])).rows[0];return{file:await view(db,updated,actor)};});
-    }catch(error){const candidate=error as {code?:unknown;message?:unknown};const errorCode=error instanceof CollectionError?error.code:typeof candidate.code==='string'&&/^[A-Z_]{3,60}$/.test(candidate.code)?candidate.code:typeof candidate.message==='string'&&/^[A-Z_]{3,60}$/.test(candidate.message)?candidate.message:'PROCESSING_FAILED';await pool.query("UPDATE collection_files SET state='failed',error_code=$3,lease_token=NULL,lease_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=$1 AND lease_token=$2 AND state<>'removed'",[fileId,claimed.lease,errorCode]).catch(()=>undefined);throw error instanceof CollectionError?error:new CollectionError(errorCode,422);}
+    }catch(error){const candidate=error as {code?:unknown;message?:unknown};const errorCode=error instanceof CollectionError?error.code:typeof candidate.code==='string'&&/^[A-Z_]{3,60}$/.test(candidate.code)?candidate.code:typeof candidate.message==='string'&&/^[A-Z_]{3,60}$/.test(candidate.message)?candidate.message:'PROCESSING_FAILED';await pool.query("UPDATE collection_files SET state='failed',error_code=$3,lease_token=NULL,lease_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=$1 AND lease_token=$2 AND state<>'removed'",[fileId,claimed.lease,errorCode]).catch(()=>undefined);throw error instanceof CollectionError?error:new CollectionError(errorCode,422);}finally{clearInterval(heartbeat);}
   }
   async function remove(actor:CollectionActor,fileId:string){return transaction(async db=>{const {row}=await file(db,actor,fileId,true);await db.query("UPDATE collection_files SET state='removed',lease_token=NULL,lease_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=$1",[row.id]);return{file:await view(db,{...row,state:'removed'},actor)};});}
   async function commit(actor:CollectionActor,input:unknown){const x=strict(input,['key','expectedVersion','eventIds','locationIds','authorShareApproved','previewDataUrl']),key=id(x.key),eventIds=selected(x.eventIds),locationIds=selected(x.locationIds);if(!Number.isSafeInteger(x.expectedVersion)||Number(x.expectedVersion)<1||typeof x.authorShareApproved!=='boolean')throw new CollectionError('INVALID_COMMIT');
@@ -82,7 +110,7 @@ export function createCollectionService(pool:Pool,limits=collectionLimits(),vali
     return transaction(async db=>{const context=await access(db,actor);if(!context.page)throw new CollectionError('INVITE_REQUIRED');const prior=(await db.query('SELECT * FROM collection_groups WHERE page_id=$1',[context.page.id])).rows[0];if(prior?.state==='submitted'){if(prior.commit_key!==key||prior.commit_hash!==hash)throw new CollectionError('IDEMPOTENCY_CONFLICT',409);return receipt(prior,true);}
       const {book,page}=await access(db,actor,true);await group(db,page!);if(page!.version!==x.expectedVersion)throw new CollectionError('PAGE_CONFLICT',409);
       const config=await settings(db,book.id),freeze=(ids:string[],items:Row[])=>{if(ids.some(v=>!items.some(item=>item.id===v)))throw new CollectionError('SELECTION_CHANGED',409);return items.filter(item=>ids.includes(item.id));};const events=freeze(eventIds,config.events),locations=freeze(locationIds,config.locations);
-      const files=(await db.query('SELECT id,state,kind FROM collection_files WHERE page_id=$1',[page!.id])).rows;if(files.some(f=>!['ready','removed'].includes(f.state)))throw new CollectionError('COLLECTION_INCOMPLETE',409);
+      const files=(await db.query('SELECT id,state,kind,original_bytes IS NOT NULL AND actual_sha256=sha256 AS verified FROM collection_files WHERE page_id=$1',[page!.id])).rows;if(files.some(f=>!['ready','removed'].includes(f.state)&&!(f.kind!=='photo'&&f.verified&&['processing','failed'].includes(f.state))))throw new CollectionError('COLLECTION_INCOMPLETE',409);
       const refs:string[]=[];const scan=(value:unknown)=>{if(!value||typeof value!=='object')return;if(Array.isArray(value)){value.forEach(scan);return;}for(const [k,v]of Object.entries(value)){if(k==='collectionAssetId'&&typeof v==='string')refs.push(v);else scan(v);}};scan(page!.canvas_json);if(refs.some(ref=>!files.some(f=>f.id===ref&&f.state==='ready'&&f.kind==='photo')))throw new CollectionError('CANVAS_ASSET_UNAVAILABLE',409);
       const finalPreview=preview??prior?.preview_bytes??null;
       const storedSize=Buffer.byteLength(JSON.stringify({canvas:page!.canvas_json,guest:page!.event_guest_data,events,locations}))+(finalPreview?.length||0);await quota(db,book.id,storedSize-Number(prior?.stored_size||0));
@@ -97,8 +125,8 @@ export function createCollectionService(pool:Pool,limits=collectionLimits(),vali
     // Text/drawing autosaves precede any original upload. Expose their real draft state without creating collection rows on GET.
     const drafts=(await pool.query("SELECT p.id,p.canvas_json,p.event_guest_data,p.invite_created_at,p.updated_at FROM pages p WHERE p.book_id=$1 AND p.invite_status IN('invited','draft') AND NOT EXISTS(SELECT 1 FROM collection_groups g WHERE g.page_id=p.id) ORDER BY p.invite_created_at,p.id",[book.id])).rows;
     for(const p of drafts){const guestData=p.event_guest_data||{};sessions.push({groupId:p.id,state:'draft',submissionId:null,committedAt:null,createdAt:iso(p.invite_created_at),updatedAt:iso(p.updated_at),sender:guestData.name||'',guestData,events:[],locations:[],eventIds:[],locationIds:[],canvasData:p.canvas_json,previewUrl:null,files:[]});}
-    sessions.sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||'')||a.groupId.localeCompare(b.groupId));
-    const legacyPages=(await pool.query(`SELECT p.id,p.page_number AS "pageNumber",p.invite_status AS state,p.canvas_json AS "canvasData",p.preview_image_url AS "previewUrl",NULL AS "createdAt",p.updated_at AS "updatedAt",p.event_guest_data AS "guestData",'legacy_canvas_only' AS provenance FROM pages p WHERE p.book_id=$1 AND p.invite_status='submitted' AND NOT EXISTS(SELECT 1 FROM collection_groups g WHERE g.page_id=p.id) ORDER BY p.page_number,p.id`,[book.id])).rows;
+    sessions.sort((a,b)=>(b.committedAt||b.createdAt||'').localeCompare(a.committedAt||a.createdAt||'')||a.groupId.localeCompare(b.groupId));
+    const legacyPages=(await pool.query(`SELECT p.id,p.page_number AS "pageNumber",p.invite_status AS state,p.canvas_json AS "canvasData",p.preview_image_url AS "previewUrl",p.submitted_at AS "createdAt",p.updated_at AS "updatedAt",p.event_guest_data AS "guestData",'legacy_canvas_only' AS provenance FROM pages p WHERE p.book_id=$1 AND p.invite_status='submitted' AND NOT EXISTS(SELECT 1 FROM collection_groups g WHERE g.page_id=p.id) ORDER BY p.page_number,p.id`,[book.id])).rows;
     const contributions=(await pool.query(`SELECT id,contributor_name AS "contributorName",memory_text AS "memoryText",photo_url AS "photoUrl",created_at AS "createdAt",'legacy_cloudinary_only' AS provenance FROM contributions WHERE book_id=$1 ORDER BY created_at,id`,[book.id])).rows;
     return{book:{id:book.id,title:book.title},settings:config,sessions,legacy:{pages:legacyPages,contributions}};
   }
@@ -109,5 +137,14 @@ export function createCollectionService(pool:Pool,limits=collectionLimits(),vali
     return{bytes:value as Buffer,mimeType:variant==='preview'?'image/jpeg':variant==='playback'?row.playback_mime:row.actual_mime||'application/octet-stream',file:row};
   }
   async function groupPreview(actor:CollectionActor,pageId?:string){const {book,page}=await access(pool,actor);if(page?.invite_created_at&&new Date(page.invite_created_at).getTime()+14*86400000<=Date.now())throw new CollectionError('INVITE_EXPIRED',410);const target=page?.id||pageId;if(!target)throw new CollectionError('PREVIEW_NOT_FOUND',404);const bytes=(await pool.query('SELECT preview_bytes FROM collection_groups WHERE page_id=$1 AND book_id=$2',[target,book.id])).rows[0]?.preview_bytes;if(!bytes)throw new CollectionError('PREVIEW_NOT_FOUND',404);return bytes as Buffer;}
-  return{bootstrap,begin,status,chunk,complete,remove,commit,getSettings,saveSettings,ownerList,bytes,groupPreview,limits};
+  /** The lease is persisted before decode. Concurrent/restarted workers cannot
+   * overwrite a newer lease, and only expired work is eligible for recovery. */
+  async function processNext(){
+    const next=(await pool.query(`SELECT f.id,f.book_id,b.owner_user_id FROM collection_files f JOIN books b ON b.id=f.book_id WHERE b.book_type='event' AND f.state='processing' AND f.original_bytes IS NOT NULL AND f.actual_sha256=f.sha256 AND (f.lease_until IS NULL OR f.lease_until<=CURRENT_TIMESTAMP) ORDER BY f.created_at,f.id LIMIT 1`)).rows[0];
+    if(!next)return false;
+    try{await complete({bookId:next.book_id,ownerId:next.owner_user_id},next.id);}
+    catch(error){if(!(error instanceof CollectionError))throw error;if(['BOOK_NOT_FOUND','PROCESSING_BUSY'].includes(error.code))return false;/* terminal failure is recorded on the original */}
+    return true;
+  }
+  return{bootstrap,begin,status,chunk,receive,complete,processNext,remove,commit,getSettings,saveSettings,ownerList,bytes,groupPreview,limits};
 }

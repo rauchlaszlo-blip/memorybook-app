@@ -38,6 +38,26 @@ export async function migrateCollection(pool:Pool){
         INSERT INTO collection_schema_migrations(version) VALUES('20261126-v1');
       `);
     }
+    if(!(await db.query("SELECT 1 FROM collection_schema_migrations WHERE version='20261203-personal-library-v1'")).rowCount){
+      await db.query(`
+        CREATE TABLE collection_invitation_settings(book_id TEXT PRIMARY KEY REFERENCES books(id),revision INTEGER NOT NULL DEFAULT 0,
+          couple_names TEXT NOT NULL DEFAULT '',invitation_text TEXT NOT NULL DEFAULT '',event_date TEXT NOT NULL DEFAULT '',event_location TEXT NOT NULL DEFAULT '');
+        CREATE TABLE collection_guests(id UUID PRIMARY KEY,book_id TEXT NOT NULL REFERENCES books(id),display_name TEXT NOT NULL,
+          token_hash TEXT NOT NULL UNIQUE CHECK(token_hash~'^[0-9a-f]{64}$'),token_nonce TEXT NOT NULL,create_key UUID NOT NULL,
+          revoked_at TIMESTAMPTZ,created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(book_id,create_key));
+        CREATE INDEX collection_guests_book_idx ON collection_guests(book_id,created_at,id);
+        CREATE TABLE collection_guest_pages(page_id TEXT PRIMARY KEY REFERENCES pages(id),book_id TEXT NOT NULL REFERENCES books(id),
+          guest_id UUID NOT NULL REFERENCES collection_guests(id),invitation_hash TEXT NOT NULL,start_key UUID NOT NULL,invited_name TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(guest_id,start_key));
+        CREATE INDEX collection_guest_pages_book_idx ON collection_guest_pages(book_id,guest_id);
+        CREATE TABLE collection_book_selections(book_id TEXT NOT NULL REFERENCES books(id),page_id TEXT REFERENCES pages(id),contribution_id TEXT REFERENCES contributions(id),
+          element_id TEXT NOT NULL CHECK(element_id~'^[0-9a-f]{64}$'),element_kind TEXT NOT NULL CHECK(element_kind IN('photo','written')),
+          source JSONB NOT NULL,selected_for_book BOOLEAN NOT NULL DEFAULT FALSE,updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(book_id,element_id),CHECK((page_id IS NOT NULL)::int+(contribution_id IS NOT NULL)::int=1));
+        INSERT INTO collection_schema_migrations(version) VALUES('20261203-personal-library-v1');
+      `);
+    }
     await db.query('COMMIT');
   }catch(error){await db.query('ROLLBACK');throw error;}finally{db.release();}
 }

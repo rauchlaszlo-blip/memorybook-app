@@ -1,5 +1,13 @@
 # MemoryBook
 
+## Personal invitations and memory library — collection pilot
+
+The isolated collection pilot now extends the existing upload/editor with personal
+guest or family invitations, durable background audio/video preparation, combined
+memory filters, and individual photo/text/handwriting selection for a future book.
+See [implementation, release evidence and acceptance steps](docs/PERSONAL_INVITATIONS_20261203.md).
+The older development notes below describe their original checkpoint.
+
 ## Wedding material collection — development branch, 2026-11-26
 
 The main-based `codex/wedding-collection-20261126` branch adds private original

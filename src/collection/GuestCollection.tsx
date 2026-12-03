@@ -3,9 +3,11 @@ import type { AppLanguage } from '../i18n';
 import { GuestCapture } from './GuestCapture';
 import { guestCopy } from './guest-copy';
 import { forgetLocalFile, getLocalFile, keepLocalFile } from './local-files';
-import { collectionRequest, committedReceipt, fileIdentity, jsonRequest, uploadOriginal } from './uploader';
+import { collectionRequest, committedReceipt, fileIdentity, jsonRequest, originalReceived, uploadOriginal } from './uploader';
+import {invitationText} from './invitation-copy';
 import type { CollectionData, CollectionFile, CollectionReceipt, CommitInput, FileIdentity, MediaKind } from './uploader';
 import './guest.css';
+import './invitation.css';
 
 type Entry = { identity: FileIdentity; file?: File; url?: string; remote?: CollectionFile; busy: boolean; error?: string; previewError?: boolean };
 type Recovery = { identities: FileIdentity[]; eventIds: string[]; locationIds: string[]; commit?: CommitInput };
@@ -27,6 +29,8 @@ export const GuestCollection = forwardRef<GuestCollectionRef, Props>(function Gu
   const base = `${apiBase}/api/collection/invites/${encodeURIComponent(token)}`, key = `memorybook.collection.${pageId}`, t = guestCopy[language];
   const [data, setData] = useState<CollectionData | null>(null), [entries, setEntries] = useState<Entry[]>([]), [error, setError] = useState(''), [recording, setRecording] = useState(false);
   const [events, setEvents] = useState<string[]>([]), [locations, setLocations] = useState<string[]>([]);
+  const [senderName,setSenderName]=useState(''),[senderConfirmed,setSenderConfirmed]=useState(false),[senderSaving,setSenderSaving]=useState(false);
+  const senderRef=useRef({name:'',confirmed:false}),senderInitialized=useRef(false);
   const [selecting, setSelecting] = useState(0), selectingRef = useRef(0);
   const entriesRef = useRef<Entry[]>([]), dataRef = useRef<CollectionData | null>(null), selected = useRef({ events: [] as string[], locations: [] as string[] });
   const pendingCommit = useRef<CommitInput | undefined>(undefined), mounted = useRef(true), loading = useRef(false), localUrls = useRef(new Set<string>());
@@ -48,6 +52,7 @@ export const GuestCollection = forwardRef<GuestCollectionRef, Props>(function Gu
       if (!mounted.current) return;
       if (!result.enabled || result.groupId !== pageId || !result.limits || !Array.isArray(result.files)) throw new Error('COLLECTION_UNAVAILABLE');
       dataRef.current = result; setData(result);
+      if(result.sender?.guestId&&!senderInitialized.current){senderInitialized.current=true;senderRef.current={name:result.sender.name,confirmed:false};setSenderName(result.sender.name);setSenderConfirmed(false);}
       if (initial) {
         const saved = recoveryRead(key);
         selected.current = { events: saved?.eventIds || result.eventIds || [], locations: saved?.locationIds || result.locationIds || [] };
@@ -93,7 +98,7 @@ export const GuestCollection = forwardRef<GuestCollectionRef, Props>(function Gu
     schedule(); document.addEventListener('visibilitychange', schedule);
     return () => { if (timer) clearInterval(timer); document.removeEventListener('visibilitychange', schedule); };
   }, [hasProcessing, load]);
-  const ready = !!data && !recording && selecting === 0 && entries.every(entry => !entry.busy && entry.remote?.state === 'ready');
+  const ready = !!data && !recording && selecting === 0 && (!data.sender?.guestId||senderConfirmed) && !senderSaving && entries.every(entry => !entry.busy && originalReceived(entry.remote));
   useEffect(() => { callbacks.current.onReady(ready); }, [ready]);
   async function send(entry: Entry, retry = false) {
     if (!entry.file) throw new Error('COLLECTION_RESELECT');
@@ -117,7 +122,7 @@ export const GuestCollection = forwardRef<GuestCollectionRef, Props>(function Gu
     const identity = await fileIdentity(file, kind);
     const duplicate = entriesRef.current.find(entry => entry.identity.sha256 === identity.sha256 && entry.identity.kind === kind && entry.identity.byteLength === identity.byteLength);
     if (duplicate) {
-      if (duplicate.remote?.state === 'ready') return duplicate.identity.id;
+      if (originalReceived(duplicate.remote)) return duplicate.identity.id;
       if (duplicate.busy) throw new Error('COLLECTION_PROCESSING');
       const entry = { ...duplicate, file }; update(entry.identity.id, { file }); return send(entry, true);
     }
@@ -130,7 +135,7 @@ export const GuestCollection = forwardRef<GuestCollectionRef, Props>(function Gu
   useImperativeHandle(ref, () => ({
     addOriginal: file => add(file, 'photo').catch(reason => { setError(reason instanceof Error ? reason.message : 'COLLECTION_UNAVAILABLE'); throw reason; }),
     commit: async (expectedVersion, authorShareApproved, previewDataUrl) => {
-      if (!dataRef.current || recording || selectingRef.current > 0 || entriesRef.current.some(entry => entry.busy || entry.remote?.state !== 'ready')) throw new Error('COLLECTION_INCOMPLETE');
+      if (!dataRef.current || dataRef.current.sender?.guestId&&!senderRef.current.confirmed || recording || selectingRef.current > 0 || entriesRef.current.some(entry => entry.busy || !originalReceived(entry.remote))) throw new Error('COLLECTION_INCOMPLETE');
       if (!pendingCommit.current) pendingCommit.current = { key: crypto.randomUUID(), expectedVersion, eventIds: selected.current.events, locationIds: selected.current.locations, authorShareApproved, previewDataUrl };
       persist();
       callbacks.current.onPendingCommit(true);
@@ -188,6 +193,16 @@ export const GuestCollection = forwardRef<GuestCollectionRef, Props>(function Gu
     const values = checked ? [...selected.current[type], id] : selected.current[type].filter(value => value !== id);
     selected.current[type] = values; if (type === 'events') setEvents(values); else setLocations(values); persist();
   }
+  async function confirmSender(){
+    if(senderSaving||!senderRef.current.name.trim())return;setSenderSaving(true);setError('');
+    try{const result=await collectionRequest<{name:string}>(`${base}/sender`,jsonRequest({name:senderRef.current.name.trim()},'PUT'));senderRef.current={name:result.name,confirmed:true};setSenderName(result.name);setSenderConfirmed(true);}
+    catch(reason){setError(reason instanceof Error?reason.message:'COLLECTION_UNAVAILABLE');}finally{setSenderSaving(false);}
+  }
+  async function retryStored(entry:Entry){
+    update(entry.identity.id,{busy:true,error:undefined});
+    try{const result=await collectionRequest<{file:CollectionFile}>(`${base}/files/${entry.identity.id}/retry`,jsonRequest({}));update(entry.identity.id,{remote:result.file,busy:false});}
+    catch(reason){update(entry.identity.id,{busy:false,error:reason instanceof Error?reason.message:'COLLECTION_UNAVAILABLE'});}
+  }
   const blocked = disabled || recording;
   return <section className="guest-collection" aria-label={t.title}>
     <h2>{t.title}</h2><p>{t.intro}</p>
@@ -195,6 +210,7 @@ export const GuestCollection = forwardRef<GuestCollectionRef, Props>(function Gu
     {error && <p role="alert" className="collection-error">{errorText(error)}</p>}
     <button type="button" onClick={() => void load()} disabled={disabled}>{t.refresh}</button>
     {data && <>
+      {data.sender?.guestId&&<section className="guest-sender"><h3>{invitationText(language,'confirmName',{name:data.sender.invitedName||data.sender.name})}</h3><p>{invitationText(language,'nameHint')}</p><label>{invitationText(language,'name')}<input maxLength={120} value={senderName} disabled={blocked||senderSaving} onChange={event=>{senderRef.current={name:event.target.value,confirmed:false};setSenderName(event.target.value);setSenderConfirmed(false);}}/></label><button type="button" disabled={blocked||senderSaving||senderConfirmed||!senderName.trim()} onClick={()=>void confirmSender()}>{invitationText(language,senderConfirmed?'confirmed':'confirm')}</button></section>}
       <fieldset disabled={blocked}><legend>{t.limits}</legend><ul>{(['photo', 'audio', 'video'] as const).map(kind => <li key={kind}>{t[kind]}: {data.limits[kind].maxCount} {t.files} · {(data.limits[kind].maxBytes / 1048576).toFixed(0)} MB{kind !== 'photo' ? ` · ${data.limits[kind].maxDurationSeconds} ${t.seconds}` : ''}</li>)}</ul>
         <p>JPEG, PNG, WebP · MP4 / MOV (H.264, HEVC), WebM · M4A (AAC), WAV (PCM), Ogg / WebM (Opus, Vorbis)</p>
         <label>{t.choose}<input type="file" multiple accept="image/*,audio/*,video/*" onChange={event => { const files = [...(event.target.files || [])]; event.target.value = ''; selectingRef.current++; setSelecting(selectingRef.current); void (async () => { try { for (const file of files) { try { await add(file); } catch (reason) { setError(reason instanceof Error ? reason.message : 'COLLECTION_UNAVAILABLE'); } } } finally { selectingRef.current--; if (mounted.current) setSelecting(selectingRef.current); } })(); }} /></label>
@@ -208,13 +224,13 @@ export const GuestCollection = forwardRef<GuestCollectionRef, Props>(function Gu
         const progress = remote && remote.chunkCount ? Math.round(remote.receivedChunks.length / remote.chunkCount * 100) : 0;
         return <article key={identity.id} aria-label={`${t[identity.kind]}: ${identity.fileName}`}>
           <strong>{identity.fileName}</strong><p>{t[identity.kind]} · {(identity.byteLength / 1048576).toFixed(2)} MB</p>
-          <p role="status">{entry.busy ? `${t.uploading} ${progress}%` : remote?.state === 'ready' ? t.ready : remote?.state === 'processing' ? t.processing : remote?.state === 'failed' || entry.error ? t.failed : t.queued}</p>
+          <p role="status">{entry.busy ? `${t.uploading} ${progress}%` : remote?.state === 'ready' ? t.ready : remote?.state === 'processing' ? t.receivedProcessing : remote?.state === 'failed'&&remote.originalVerified ? t.receivedFailed : remote?.state === 'failed' || entry.error ? t.failed : t.queued}</p>
           {source && (identity.kind === 'photo' ? <img src={source} alt={t.preview} onError={() => update(identity.id, { previewError: true })} /> : identity.kind === 'video' ? <video src={source} controls playsInline preload="none" aria-label={t.preview} onError={() => update(identity.id, { previewError: true })} /> : <audio src={source} controls preload="none" aria-label={t.preview} onError={() => update(identity.id, { previewError: true })} />)}
           {entry.previewError && <p role="status">{t.previewFailed}</p>}
           {remote?.originalUrl && <p><a href={remote.originalUrl.startsWith('/') ? apiBase + remote.originalUrl : remote.originalUrl}>{t.original}</a></p>}
           {(entry.error || remote?.errorCode) && <p role="alert" className="collection-error">{errorText(entry.error || remote?.errorCode || '')}</p>}
-          {!entry.file && remote?.state !== 'ready' && <p>{t.missing}</p>}
-          <div className="collection-actions">{!entry.busy && remote?.state !== 'ready' && (entry.file ? <button type="button" disabled={blocked} onClick={() => void send(entry, true).catch(() => {})}>{t.retry}</button> : <label>{t.reselect}<input type="file" disabled={blocked} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void reselect(entry, file); }} /></label>)}<button type="button" disabled={blocked || entry.busy} onClick={() => void remove(entry)}>{t.remove}</button></div>
+          {!entry.file && !originalReceived(remote) && remote?.state!=='processing' && <p>{t.missing}</p>}
+          <div className="collection-actions">{!entry.busy && remote?.state !== 'ready' && remote?.state!=='processing' && (remote?.originalVerified?<button type="button" disabled={blocked} onClick={()=>void retryStored(entry)}>{t.retry}</button>:entry.file ? <button type="button" disabled={blocked} onClick={() => void send(entry, true).catch(() => {})}>{t.retry}</button> : <label>{t.reselect}<input type="file" disabled={blocked} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void reselect(entry, file); }} /></label>)}<button type="button" disabled={blocked || entry.busy} onClick={() => void remove(entry)}>{t.remove}</button></div>
         </article>;
       })}</div>
     </>}

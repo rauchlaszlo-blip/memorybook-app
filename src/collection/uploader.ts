@@ -3,6 +3,7 @@ export type CollectionFile = {
   id: string; kind: MediaKind; fileName: string; byteLength: number; sha256: string;
   state: 'uploading' | 'processing' | 'ready' | 'failed' | 'removed';
   receivedChunks: number[]; chunkCount: number; chunkBytes: number; errorCode: string | null; retryAvailable: boolean;
+  originalVerified?: boolean; processingStatus?: 'received'|'processing'|'ready'|'failed'|'uploading'|'removed';
   mimeType?: string; actualMimeType?: string; durationSeconds?: number; uploadedAt?: string; previewUrl?: string; playbackUrl?: string; originalUrl?: string;
 };
 export type CollectionReceipt = { accepted: true; state: 'committed'; groupId: string; submissionId: string; committedAt: string; replayed: boolean };
@@ -11,10 +12,12 @@ export type CollectionData = {
   limits: { chunkBytes: number; photo: { maxBytes: number; maxCount: number }; audio: { maxBytes: number; maxCount: number; maxDurationSeconds: number }; video: { maxBytes: number; maxCount: number; maxDurationSeconds: number } };
   events: { id: string; label: string; order: number }[]; locations: { id: string; label: string; order: number }[];
   files: CollectionFile[]; eventIds?: string[]; locationIds?: string[]; receipt?: CollectionReceipt;
+  sender?: {guestId:string|null;invitedName:string|null;name:string};
 };
 export type FileIdentity = { id: string; kind: MediaKind; fileName: string; mimeType: string; byteLength: number; sha256: string };
 export type CommitInput = { key: string; expectedVersion: number; eventIds: string[]; locationIds: string[]; authorShareApproved: boolean; previewDataUrl?: string };
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
+export const originalReceived=(file:CollectionFile|undefined)=>!!file&&(file.state==='ready'||file.kind!=='photo'&&file.originalVerified===true&&['processing','failed'].includes(file.state));
 
 export async function collectionRequest<T>(url: string, init: RequestInit = {}): Promise<T> {
   const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 90_000);
@@ -46,11 +49,11 @@ export async function uploadOriginal(base: string, original: File, identity: Fil
     catch { throw error; }
   }
   progress(file);
-  if (file.state === 'ready') return file;
+  if (file.state === 'ready'||originalReceived(file)&&(!retry||file.state==='processing')) return file;
   if (file.state === 'removed') throw new Error('COLLECTION_REMOVED');
   if (file.state === 'failed' && retry && file.retryAvailable) {
     file = validateFile(await collectionRequest<{ file: CollectionFile }>(`${path}/retry`, jsonRequest({})), identity);
-    progress(file); if (file.state === 'ready') return file;
+    progress(file); if (originalReceived(file)) return file;
   }
   if (file.state === 'processing') throw new Error('COLLECTION_PROCESSING');
   for (let index = 0; index < file.chunkCount; index++) {
@@ -68,10 +71,10 @@ export async function uploadOriginal(base: string, original: File, identity: Fil
   catch (error) {
     try { file = validateFile(await collectionRequest<{ file: CollectionFile }>(path), identity); }
     catch { throw error; }
-    if (file.state !== 'ready') throw error;
+    if (!originalReceived(file)) throw error;
   }
   progress(file);
-  if (file.state !== 'ready') throw new Error(file.errorCode || 'COLLECTION_PROCESSING');
+  if (!originalReceived(file)) throw new Error(file.errorCode || 'COLLECTION_PROCESSING');
   return file;
 }
 export function committedReceipt(value: unknown, groupId: string): CollectionReceipt {

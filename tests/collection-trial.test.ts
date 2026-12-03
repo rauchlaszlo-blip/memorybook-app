@@ -13,7 +13,7 @@ import { createCollectionRouter } from '../server/collection/router';
 const connectionString = process.env.DATABASE_URL || 'postgresql://memorybook_test@127.0.0.1:5432/memorybook_wedding_test', database = new URL(connectionString);
 if (!['127.0.0.1', 'localhost', '[::1]'].includes(database.hostname) || !database.pathname.endsWith('_test') || process.env.WEDDING_LOCAL_DATABASE_ACK !== 'yes') throw new Error('Local acknowledged test database required');
 const schema = 'trial_collection_' + randomUUID().replaceAll('-', ''), admin = new Pool({ connectionString }), pool = new Pool({ connectionString, options: `-c search_path=${schema}` });
-const key = randomBytes(32).toString('base64url'), env = { COLLECTION_PILOT_ENABLED: 'yes', COLLECTION_PILOT_TRIAL: '', PUBLIC_APP_URL: '', NODE_ENV: 'test' };
+const key = randomBytes(32).toString('base64url'), env = { COLLECTION_PILOT_ENABLED: 'yes', COLLECTION_PILOT_TRIAL: '', PUBLIC_APP_URL: '', NODE_ENV: 'test', BETTER_AUTH_SECRET: randomBytes(32).toString('hex') };
 let fixture: Awaited<ReturnType<typeof seedCollectionPage>>, other: Awaited<ReturnType<typeof seedCollectionPage>>, server: ReturnType<typeof express.application.listen>, origin: string, loopback: string, cookie: string, validGrant: string, fallbackCalls = 0;
 const call = (path: string, options: { method?: string; body?: unknown; cookie?: string; origin?: string; owner?: boolean } = {}) => fetch(loopback + path, { method: options.method || (options.body === undefined ? 'GET' : 'POST'), redirect: 'manual', headers: { ...(options.cookie === undefined ? {} : { Cookie: options.cookie }), ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(options.owner ? { 'x-test-owner': 'owner-a' } : {}), Origin: options.origin || origin }, body: options.body === undefined ? undefined : JSON.stringify(options.body) });
 before(async () => {
@@ -45,6 +45,34 @@ test('trial grants only this fictional collection, uses secure cookie, and never
   assert.equal((await call(`/api/my/books/${fixture.bookId}/collection-settings`, { cookie, method: 'PUT', body: { expectedRevision: 0, events: [], locations: [] }, origin: 'https://foreign.invalid' })).status, 403);
   const setting = await call(`/api/my/books/${fixture.bookId}/collection-settings`, { cookie, method: 'PUT', body: { expectedRevision: 0, events: [{ id: randomUUID(), label: 'Fiktív ceremónia', order: 0 }], locations: [] } }); assert.equal(setting.status, 200);
 });
+test('trial allows personal guest management only inside its designated book', async () => {
+  const root = `/api/my/books/${fixture.bookId}/collection`;
+  assert.equal((await call(root + '/invitation', { cookie })).status, 200);
+  const made = await call(root + '/guests', { cookie, body: { key: randomUUID(), displayName: 'Fiktív család' } });
+  assert.equal(made.status, 201);
+  const guest = (await made.json()).guest;
+  assert.equal((await call(root + '/guests', { cookie })).status, 200);
+  assert.equal((await call(guest.invitationPath, { cookie })).status, 200);
+  const token = guest.invitationPath.split('/').pop();
+  const personal = `/api/collection/personal-invites/${token}`;
+  assert.equal((await call(personal, { cookie })).status, 200);
+  const started = await call(personal + '/start', { cookie, body: { key: randomUUID(), deviceId: randomUUID(), name: 'Fiktív javított név' } });
+  assert.equal(started.status, 201);
+  const page = await started.json();
+  const sender = `/api/collection/invites/${page.inviteToken}/sender`;
+  assert.equal((await call(sender, { cookie })).status, 200);
+  assert.equal((await call(sender, { cookie, method: 'PUT', body: { name: 'Másik fiktív név' } })).status, 200);
+  const foreign = `/api/my/books/${other.bookId}/collection`;
+  assert.equal((await call(foreign + '/guests', { cookie })).status, 404);
+  assert.equal((await call(foreign + `/guests/${guest.id}/revoke`, { cookie, body: {} })).status, 404);
+  assert.equal((await call(root + `/guests/${guest.id}/revoke`, { cookie, body: {} })).status, 200);
+  assert.equal((await call(personal, { cookie })).status, 404);
+  assert.equal((await call(sender, { cookie })).status, 410);
+  const renewed = await call(root + `/guests/${guest.id}/regenerate`, { cookie, body: {} });
+  assert.equal(renewed.status, 200);
+  assert.notEqual((await renewed.json()).guest.invitationPath, guest.invitationPath);
+});
+
 test('same-book guest handoff remains scoped; invalid, expired, duplicate and revoked cookies cannot elevate', async () => {
   for (const path of ['/join/trial-guest-book', `/p/${fixture.token}`, '/api/invites/trial-guest-book', `/api/page-invites/${fixture.token}`, `/api/collection/invites/${fixture.token}`]) assert.equal((await call(path, { cookie })).status, 200);
   assert.equal((await call('/api/invites/trial-guest-book/page-session', { cookie, body: {} })).status, 200);

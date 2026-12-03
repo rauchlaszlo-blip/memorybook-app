@@ -53,12 +53,21 @@ export function createCollectionTrialAccess(pool: Pool, env: Environment = proce
     if (read && path === api + '/session') return 'session';
     if (read && (path === '/' || path === `/my-books/${bookId}/materials`)) return 'html';
     const root = `/api/my/books/${bookId}/collection`;
-    if (read && [root, root + '/manifest.json', root + '/archive.zip', root + '-settings'].includes(path)) return 'owner';
+    if (read && [root, root + '/manifest.json', root + '/archive.zip', root + '-settings', root + '/invitation', root + '/guests'].includes(path)) return 'owner';
     if (req.method === 'PUT' && path === root + '-settings') return 'owner';
+    if (req.method === 'PUT' && path === root + '/invitation' || req.method === 'POST' && path === root + '/guests') return 'owner';
     if (path.startsWith(root + '/')) {
       const parts = path.slice(root.length + 1).split('/');
       if (parts.length === 3 && parts[0] === 'files' && uuid.test(parts[1]) && (read && ['original', 'preview', 'playback'].includes(parts[2]) || req.method === 'POST' && parts[2] === 'retry')) return 'owner';
       if (read && parts.length === 3 && parts[0] === 'groups' && opaqueId.test(parts[1]) && parts[2] === 'preview') return 'owner';
+      if (req.method === 'POST' && parts.length === 3 && parts[0] === 'guests' && uuid.test(parts[1]) && ['revoke', 'regenerate'].includes(parts[2])) return 'owner';
+      if (req.method === 'PUT' && parts.length === 4 && ['groups', 'contributions'].includes(parts[0]) && opaqueId.test(parts[1]) && parts[2] === 'elements' && /^[a-f\d]{64}$/.test(parts[3])) return 'owner';
+    }
+    const personalPage = /^\/invitation\/([A-Za-z\d_-]{43})$/.exec(path);
+    const personalApi = /^\/api\/collection\/personal-invites\/([A-Za-z\d_-]{43})(\/start)?$/.exec(path);
+    if (personalPage && read || personalApi && (read && !personalApi[2] || req.method === 'POST' && personalApi[2] === '/start')) {
+      const personalToken = personalPage?.[1] || personalApi![1];
+      return (await pool.query('SELECT id FROM collection_guests WHERE book_id=$1 AND token_hash=$2 AND revoked_at IS NULL', [bookId, digest(personalToken).toString('hex')])).rowCount ? 'guest' : null;
     }
     // Guest editing stays public-capability based, but this cookie may only use
     // invite tokens belonging to its designated fictional book.
@@ -77,6 +86,7 @@ export function createCollectionTrialAccess(pool: Pool, env: Environment = proce
     if (collection) {
       const suffix = collection[2], parts = suffix.split('/').slice(1);
       if (read && ['', '/page-preview'].includes(suffix) || req.method === 'POST' && ['/files', '/commit'].includes(suffix)) pageToken = collection[1];
+      if (suffix === '/sender' && (read || req.method === 'PUT')) pageToken = collection[1];
       if (parts[0] === 'files' && uuid.test(parts[1] || '') && (parts.length === 2 && (read || req.method === 'DELETE') || parts.length === 3 && (read && ['original', 'preview', 'playback'].includes(parts[2]) || req.method === 'POST' && ['complete', 'retry'].includes(parts[2])) || parts.length === 4 && parts[2] === 'chunks' && /^\d+$/.test(parts[3]) && req.method === 'PUT')) pageToken = collection[1];
     }
     if (pageToken && (await pool.query('SELECT id FROM pages WHERE book_id=$1 AND invite_token=$2', [bookId, pageToken])).rowCount) return 'guest';

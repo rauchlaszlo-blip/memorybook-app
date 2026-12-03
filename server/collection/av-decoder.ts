@@ -176,7 +176,7 @@ export async function decodeAv(bytes: Buffer, kind: AvKind, limits = {maxBytes: 
     await run(paths.ffmpeg, ['-hide_banner','-v','error','-nostdin','-xerror','-err_detect','explode',...inputArgs,'-map','0','-threads','1','-filter_threads','1','-f','null','-','-nostats']);
     const quicktime=format==='mov' && kind==='video' && bytes.toString('ascii',8,12)==='qt  ';
     const mime = quicktime?'video/quicktime':kind + '/' + ({mov:'mp4',matroska:'webm',ogg:'ogg',wav:'wav'}[format]);
-    let playback: Buffer | null = null;
+    let playback: Buffer | null = null,preview: Buffer | null = null;
     if (transcode) {
       const output = join(folder, 'playback.mp4');
       await run(paths.ffmpeg, ['-hide_banner','-v','error','-nostdin','-xerror',...inputArgs,
@@ -184,10 +184,15 @@ export async function decodeAv(bytes: Buffer, kind: AvKind, limits = {maxBytes: 
         '-c:a','aac','-b:a','128k','-threads','1','-filter_threads','1','-movflags','+faststart','-fs',String(limits.maxBytes * 2),output]);
       playback = await readFile(output);
       if (playback.length >= limits.maxBytes * 2) throw new PhotoError('MEDIA_DERIVATIVE_TOO_LARGE',413);
+      if(kind==='video'){
+        const poster=join(folder,'preview.jpg');
+        await run(paths.ffmpeg,['-hide_banner','-v','error','-nostdin','-xerror',...inputArgs,'-map','0:v:0','-frames:v','1','-vf',"scale=1280:1280:force_original_aspect_ratio=decrease",'-q:v','4','-threads','1','-filter_threads','1','-map_metadata','-1','-update','1',poster]);
+        preview=await readFile(poster);
+      }
     }
     const capture = probe.format?.tags?.creation_time;
     const capturedAt = typeof capture === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(capture) && /(?:Z|[+-]\d{2}:?\d{2})$/.test(capture) && Number.isFinite(Date.parse(capture)) ? new Date(capture).toISOString() : null;
-    return {mime, width: video?.width || 0, height: video?.height || 0, durationSeconds: duration, capturedAt, captureTimeSource: capturedAt ? 'container.creation_time' : null, playback};
+    return {mime, width: video?.width || 0, height: video?.height || 0, durationSeconds: duration, capturedAt, captureTimeSource: capturedAt ? 'container.creation_time' : null, playback,preview};
   } finally {
     activeDecoders--;
     if (folder && resolve(dirname(folder))===resolve(tmpdir()) && basename(folder).startsWith('memorybook-media-')) await rm(resolve(folder), {recursive:true, force:true});

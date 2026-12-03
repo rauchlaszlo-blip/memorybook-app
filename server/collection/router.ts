@@ -5,6 +5,8 @@ import {createHash} from 'node:crypto';
 import {CollectionError,collectionLimits,createCollectionService} from './service';
 import type {CollectionActor,CollectionLimits} from './service';
 import {streamCollectionZip} from './archive';
+import {assertPersonalPageAccess,createCollectionInvitations} from './invitations';
+import {createCollectionLibrary} from './library';
 
 type Session={user:{id:string}}|null;
 const extensions:Record<string,string>={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov','audio/mp4':'m4a','audio/webm':'webm','audio/ogg':'ogg','audio/wav':'wav'};
@@ -21,7 +23,7 @@ function sendBytes(req:Request,res:Response,bytes:Buffer,mime:string,name?:strin
 }
 /** Mounted at root; every collection handler has independent book/invite authorization. */
 export function createCollectionRouter({pool,getSession,env=process.env,limits=collectionLimits(env)}:{pool:Pool;getSession:(req:Request)=>Promise<Session>;env?:NodeJS.ProcessEnv;limits?:CollectionLimits}){
-  const router=Router(),service=createCollectionService(pool,limits);let active=0;
+  const router=Router(),service=createCollectionService(pool,limits),invitations=createCollectionInvitations(pool,env),library=createCollectionLibrary(pool,service);let active=0;
   const paths=['/api/collection','/api/my/books/:bookId/collection','/api/my/books/:bookId/collection-settings'];
   router.use(paths,(req,res,next)=>{
     res.setHeader('Cache-Control','private, no-store');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');
@@ -33,9 +35,22 @@ export function createCollectionRouter({pool,getSession,env=process.env,limits=c
   const guest=(req:Request):CollectionActor=>({token:String(req.params.token)});
   const owner=async(req:Request):Promise<CollectionActor>=>{const session=await getSession(req);if(!session)throw new CollectionError('UNAUTHENTICATED',401);return{ownerId:session.user.id,bookId:String(req.params.bookId)};};
   const empty=(body:unknown)=>{if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length)throw new CollectionError('INVALID_INPUT');};
-  const process=async(actor:CollectionActor,fileId:string)=>{if(active>=2)throw new CollectionError('PROCESSING_BUSY',429);active++;try{return await service.complete(actor,fileId);}finally{active--;}};
+  const process=async(actor:CollectionActor,fileId:string)=>{if(active>=2)throw new CollectionError('PROCESSING_BUSY',429);active++;try{return await service.receive(actor,fileId);}finally{active--;}};
   const base='/api/collection/invites/:token',owned='/api/my/books/:bookId/collection';
-  router.get(base,wrap(async(req,res)=>{res.json(await service.bootstrap(guest(req)));}));
+  // Protect the existing editor routes as well as the new collection endpoints.
+  router.use('/api/page-invites/:token',wrap(async(req,res,next)=>{const page=(await pool.query('SELECT id FROM pages WHERE invite_token=$1',[String(req.params.token)])).rows[0];if(page)await assertPersonalPageAccess(pool,page.id);next();}));
+  router.get(owned+'/invitation',wrap(async(req,res)=>{res.json(await invitations.getSettings(await owner(req)));}));
+  router.put(owned+'/invitation',wrap(async(req,res)=>{res.json(await invitations.saveSettings(await owner(req),req.body));}));
+  router.get(owned+'/guests',wrap(async(req,res)=>{res.json(await invitations.list(await owner(req)));}));
+  router.post(owned+'/guests',wrap(async(req,res)=>{const result=await invitations.create(await owner(req),req.body);res.status(result.replayed?200:201).json(result);}));
+  router.post(owned+'/guests/:id/revoke',wrap(async(req,res)=>{empty(req.body);res.json(await invitations.change(await owner(req),String(req.params.id),false));}));
+  router.post(owned+'/guests/:id/regenerate',wrap(async(req,res)=>{empty(req.body);res.json(await invitations.change(await owner(req),String(req.params.id),true));}));
+  const personal='/api/collection/personal-invites/:token';
+  router.get(personal,wrap(async(req,res)=>{res.json(await invitations.publicInvite(String(req.params.token)));}));
+  router.post(personal+'/start',wrap(async(req,res)=>{const result=await invitations.start(String(req.params.token),req.body);res.status(result.replayed?200:201).json(result);}));
+  router.get(base,wrap(async(req,res)=>{res.json({...await service.bootstrap(guest(req)),sender:await invitations.sender(String(req.params.token))});}));
+  router.get(base+'/sender',wrap(async(req,res)=>{await service.bootstrap(guest(req));res.json(await invitations.sender(String(req.params.token)));}));
+  router.put(base+'/sender',wrap(async(req,res)=>{await service.bootstrap(guest(req));res.json(await invitations.saveSender(String(req.params.token),req.body));}));
   router.get(base+'/page-preview',wrap(async(req,res)=>{sendBytes(req,res,await service.groupPreview(guest(req)),'image/jpeg');}));
   router.post(base+'/files',wrap(async(req,res)=>{const result=await service.begin(guest(req),req.body);res.status(result.replayed?200:201).json(result);}));
   router.get(base+'/files/:id',wrap(async(req,res)=>{res.json(await service.status(guest(req),String(req.params.id)));}));
@@ -48,11 +63,13 @@ export function createCollectionRouter({pool,getSession,env=process.env,limits=c
   router.get(base+'/files/:id/:variant',wrap(async(req,res)=>{const v=variant(req.params.variant),result=await service.bytes(guest(req),String(req.params.id),v);sendBytes(req,res,result.bytes,result.mimeType,v==='original'?`${result.file.id}.${extensions[result.mimeType]||'bin'}`:undefined);}));
   router.get('/api/my/books/:bookId/collection-settings',wrap(async(req,res)=>{res.json(await service.getSettings(await owner(req)));}));
   router.put('/api/my/books/:bookId/collection-settings',wrap(async(req,res)=>{res.json(await service.saveSettings(await owner(req),req.body));}));
-  router.get(owned,wrap(async(req,res)=>{res.json(await service.ownerList(await owner(req)));}));
+  router.get(owned,wrap(async(req,res)=>{res.json(await library.list(await owner(req)));}));
+  router.put(owned+'/groups/:pageId/elements/:elementId',wrap(async(req,res)=>{res.json(await library.select(await owner(req),String(req.params.pageId),String(req.params.elementId),req.body));}));
+  router.put(owned+'/contributions/:contributionId/elements/:elementId',wrap(async(req,res)=>{res.json(await library.selectContribution(await owner(req),String(req.params.contributionId),String(req.params.elementId),req.body));}));
   router.post(owned+'/files/:id/retry',wrap(async(req,res)=>{empty(req.body);res.json(await process(await owner(req),String(req.params.id)));}));
   router.get(owned+'/files/:id/:variant',wrap(async(req,res)=>{const v=variant(req.params.variant),result=await service.bytes(await owner(req),String(req.params.id),v);sendBytes(req,res,result.bytes,result.mimeType,v==='original'?`${result.file.id}.${extensions[result.mimeType]||'bin'}`:undefined);}));
   router.get(owned+'/groups/:pageId/preview',wrap(async(req,res)=>{sendBytes(req,res,await service.groupPreview(await owner(req),String(req.params.pageId)),'image/jpeg');}));
-  async function manifest(actor:CollectionActor){const data=await service.ownerList(actor);return{format:'memorybook-collection',version:1,exportedAt:new Date().toISOString(),...data};}
+  async function manifest(actor:CollectionActor){const data=await library.list(actor);return{format:'memorybook-collection',version:2,exportedAt:new Date().toISOString(),...data};}
   router.get(owned+'/manifest.json',wrap(async(req,res)=>{res.setHeader('Content-Disposition','attachment; filename="manifest.json"');res.json(await manifest(await owner(req)));}));
   router.get(owned+'/archive.zip',wrap(async(req,res)=>{
     const actor=await owner(req),data=await manifest(actor);

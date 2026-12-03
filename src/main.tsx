@@ -5,6 +5,7 @@ import { LandingPage } from './LandingPage.tsx'
 import { MyBooksPage } from './MyBooksPage.tsx'
 import { OwnerBookPage } from './OwnerBookPage.tsx'
 import { OwnerCollectionPage } from './collection/OwnerCollectionPage.tsx'
+import { PersonalInvitationPage } from './collection/PersonalInvitationPage.tsx'
 import { CollectionTrialPage } from './collection/CollectionTrialPage.tsx'
 import { PageInviteEditorPage } from './PageInviteEditorPage.tsx'
 import { PublicPage } from './PublicPage.tsx'
@@ -27,6 +28,7 @@ const path = window.location.pathname
 const ownerBookMatch = path.match(/^\/my-books\/([^/]+)$/)
 const ownerCollectionMatch = path.match(/^\/my-books\/([^/]+)\/materials$/)
 const pageInviteMatch = path.match(/^\/p\/([^/]+)$/)
+const personalInvitationMatch = path.match(/^\/invitation\/([^/]+)$/)
 const publicPageMatch = path.match(/^\/share\/([^/]+)$/)
 const joinMatch = path.match(/^\/join\/([^/]+)$/)
 const organizerMatch = path.match(/^\/organizer\/([^/]+)\/contributions$/)
@@ -40,6 +42,8 @@ const DEMO_BOOK_ID = 'book-12b'
 
 const root = path === '/collection/try'
   ? <CollectionTrialPage />
+  : personalInvitationMatch
+  ? <PersonalInvitationPage token={decodeURIComponent(personalInvitationMatch[1])} />
   : path === '/'
   ? <LandingPage />
   : path === '/help' || path === '/help/quick'

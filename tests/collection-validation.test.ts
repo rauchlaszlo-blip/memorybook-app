@@ -73,6 +73,8 @@ test('video playback derivative is MP4 for WebM originals and duration is server
   assert.equal(result.mimeType, 'video/webm');
   assert.equal(result.playbackMimeType, 'video/mp4');
   assert.equal(result.playback!.toString('ascii', 4, 8), 'ftyp');
+  assert.equal((await sharp(result.preview!).metadata()).format, 'jpeg');
+  assert.equal(result.capturedAt, null);
   await assert.rejects(validateCollectionMedia(webm, 'video', { ...limits, maxDurationSeconds: 0.4 }), /MEDIA_DURATION/);
   const over = await clip('video', 20.2);
   await assert.rejects(validateCollectionMedia(over, 'video', limits), /MEDIA_DURATION/);

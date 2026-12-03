@@ -59,7 +59,7 @@ export async function validateCollectionMedia(bytes: Buffer, kind: 'photo' | 'au
     const decoded = await decodeAv(bytes, kind, limits);
     return { mimeType: decoded.mime, width: decoded.width || null, height: decoded.height || null,
       durationSeconds: decoded.durationSeconds, capturedAt: decoded.capturedAt, captureTimeSource: decoded.captureTimeSource,
-      preview: null, playback: decoded.playback, playbackMimeType: `${kind}/mp4` };
+      preview: decoded.preview, playback: decoded.playback, playbackMimeType: `${kind}/mp4` };
   }
   if (activePhotos >= 2) throw new PhotoError('MEDIA_BUSY', 429);
   activePhotos++;
